@@ -34,20 +34,37 @@ window.createPoseWorker=async function(progress=()=>{}){
    const offset=pos
    pos+=size
    tasks.push(async()=>{
-    const response=await fetch(path,{mode:'same-origin',signal:controller.signal})
-    if(!response.ok||!response.body)throw Error('Could not download the pose models.')
-    const reader=response.body.getReader()
+    // The file name is content-addressed. Preserve received bytes if a
+    // connection drops, then request just the missing range from Pages.
     let count=0
-    while(true){
-     const {done,value}=await reader.read()
-     if(done)break
-     if(count+value.length>size)throw Error('Unexpected pose model size.')
-     bytes.set(value,offset+count)
-     count+=value.length
-     loaded+=value.length
-     report()
+    for(let attempt=0;attempt<4&&count<size;attempt++){
+     try{
+      const headers=count?{Range:'bytes='+count+'-'}:{}
+      const response=await fetch(path,{mode:'same-origin',signal:controller.signal,headers,cache:attempt?'no-store':'force-cache'})
+      if(!response.ok||!response.body)throw Error('Could not download the pose models.')
+      if(response.status===206){
+       if(response.headers.get('Content-Range')!=='bytes '+count+'-'+(size-1)+'/'+size)throw Error('Unexpected model range.')
+      }else if(count){
+       loaded-=count
+       count=0
+       report()
+      }
+      const reader=response.body.getReader()
+      while(true){
+       const {done,value}=await reader.read()
+       if(done)break
+       if(count+value.length>size)throw Error('Unexpected pose model size.')
+       bytes.set(value,offset+count)
+       count+=value.length
+       loaded+=value.length
+       report()
+      }
+      if(count!==size)throw Error('Incomplete pose model.')
+     }catch(err){
+      if(controller.signal.aborted||attempt===3)throw err
+      await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)))
+     }
     }
-    if(count!==size)throw Error('Incomplete pose model.')
     if(globalThis.crypto?.subtle){
      const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes.subarray(offset,offset+size)))
      if(Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==digest)throw Error('Unexpected pose model data.')
