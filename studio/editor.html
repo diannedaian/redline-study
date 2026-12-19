@@ -1,0 +1,1178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Redline · Figure Drawing Studio</title>
+<style>*{box-sizing:border-box}
+:root{--accent:#eb4944;--tint:#fff0ee;--fg:#25262b;--muted:#85878f;--border:#e7e7ea;--p:22px;--rail:106px;--panel:292px}
+body{margin:0;color:var(--fg);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;overflow:hidden;height:100dvh;background:#fff;display:flex;flex-direction:column}
+button,select,input{font:inherit;color:inherit;background:transparent;border:none;outline-offset:3px;outline-color:var(--accent);border-radius:8px;cursor:pointer;margin:0;padding:0}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.2;font-weight:500;transition:background .12s,color .12s;flex:none;white-space:nowrap}
+button:disabled{opacity:.34;cursor:default}
+button:not(:disabled):hover{background-color:#f3f3f5}
+button:not(:disabled):active{background-color:#eeeef1}
+button.icon{width:32px;height:32px}
+button i,i[data-icon]{display:inline-flex;font-style:normal}
+svg{display:block;flex-shrink:0}
+[hidden]{display:none!important}
+img{display:block;-webkit-user-drag:none}
+h2,h3,h4,p{margin:0}h2{font-size:14px;font-weight:620;letter-spacing:.025em}h3,h4{font-size:12px;color:#777982;font-weight:500}
+.rule{width:1px;height:18px;background:var(--border);display:block;flex:none}
+header,.brand,.actions,nav,.heading,.palette,.slider,.layer,.ends,.picker{display:flex;align-items:center}
+header{height:64px;flex:none;justify-content:space-between;padding:0 20px;position:relative;background:white;border-bottom:1px solid var(--border);z-index:5}
+.brand{gap:7px;min-width:0}
+.brand b{font-size:21px;letter-spacing:-.75px;font-weight:700}
+.brand .rule{height:20px;margin:0 11px}
+.logo{width:33px;height:33px;color:var(--accent)}
+#fileName{font-weight:500;max-width:min(19vw,240px);text-overflow:ellipsis;overflow:hidden;white-space:nowrap;color:#53545b}
+nav{position:absolute;left:50%;transform:translateX(-50%);border-radius:11px;padding:4px;background:#f2f2f4;gap:2px}
+nav button{height:32px;padding:0 18px;font-size:13px;color:#6b6d74}
+nav button:not(:disabled):hover{background:#e8e8ec}
+nav button.selected,nav button.selected:hover{color:var(--fg);background:white;box-shadow:0 1px 3px #272a3520,0 .5px 1px #272a3515;font-weight:600}
+nav button.selected svg{color:var(--accent)}
+.actions{gap:4px}
+.actions .rule{margin:0 12px}
+#panel{display:none}
+button.primary{height:36px;border-radius:9px;padding:0 13px 0 15px;color:white;background:var(--accent);font-weight:590}
+button.primary:not(:disabled):hover{background:#dc3735}
+.primary i:last-child svg{width:14px;margin-left:2px}
+button.secondary{border:1px solid #dedee4;width:100%;height:37px;margin-top:18px}
+.pop{position:absolute;right:19px;top:55px;box-shadow:0 6px 26px #23242e1a,0 1px 4px #23242e0c;background:white;width:200px;border-radius:13px;padding:6px;border:1px solid var(--border)}
+.pop button{height:38px;justify-content:flex-start;padding:0 10px;width:100%;gap:11px}
+.pop h4{padding:7px 10px 6px;font-size:11px}
+main{display:flex;flex:1;min-height:0;position:relative}
+aside{flex:none;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#dedee5 transparent;background:white}
+.rail{width:var(--rail);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:21px 0 15px}
+.rail h3{margin-bottom:20px;font-size:13px;letter-spacing:1px;font-weight:600;color:#45464c}
+.rail button.art{display:flex;flex-direction:column;gap:9px;font-size:11px;padding:0;margin:0 0 23px;color:#62636b;max-width:76px}
+.rail button.art:hover{background:none;color:var(--accent)}
+.art img{height:85px;width:60px;border-radius:6px;object-fit:cover;box-shadow:0 0 0 1px #29293612}
+.art span{overflow:hidden;text-overflow:ellipsis;max-width:68px;line-height:16px}
+.art.active img{outline:2px solid var(--accent);outline-offset:3px}
+.rail .active span{color:var(--accent);font-weight:580}
+#add{width:64px;height:66px;color:#84878f;border:1.4px dashed #c9cbd1}
+#add:hover{color:var(--accent);border-color:var(--accent);background:#fff7f6}
+.boardGroup{flex:none;color:#62636b}
+.boardGroup:first-of-type{margin-top:10px}
+.boardGroup summary{display:flex;align-items:center;gap:4px;cursor:pointer;list-style:none;font-size:12px;height:32px;border-radius:7px;width:78px;padding-left:6px;font-weight:500}
+.boardGroup summary::-webkit-details-marker{display:none}
+.boardGroup summary:hover{background:#f3f3f5}
+.boardGroup[open] summary i{transform:rotate(90deg)}
+.boardGroup:has(.active) summary{color:var(--accent)}
+.boardGroup summary svg{width:14px}
+#boards,.boardGroup>div{display:flex;align-items:center;flex-direction:column}
+.boardGroup>div{padding-top:8px}
+.grow{flex:1;min-height:20px}
+#help{color:#797b84}
+#stage{flex:1;position:relative;min-width:0;background-color:#f3f4f6;background-image:radial-gradient(#d9dce1 .84px,transparent 1px);background-size:18px 18px;overflow:hidden;isolation:isolate}
+#view{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none;isolation:isolate}
+#paper,#sculpt{position:absolute;transform-origin:top left;pointer-events:none}
+#paper{background:white;box-shadow:0 3px 17px #1f243212,0 1px 3px #24243412}
+#image,#ink,#pins{width:100%;height:100%;position:absolute;inset:0;display:block;pointer-events:none}
+#pins{overflow:hidden}
+.pin{position:absolute;width:12px;height:12px;transform:translate(-50%,-50%);border-radius:100%;background:#fff;border:2px solid #3276dc;box-shadow:0 0 0 1px #fff,0 1px 4px #0002;pointer-events:auto;cursor:move;touch-action:none}
+.pin.on,.pin:hover:not(:disabled){background:#3276dc;border-color:white;box-shadow:0 0 0 4px #3276dc36;z-index:1}
+.pin:before{content:"";position:absolute;inset:-6px}
+#offsets{position:absolute;inset:0;pointer-events:none}
+.inspector #reference{padding-block:14px 12px}
+.pose-source{display:flex;gap:3px;padding:3px;background:#f1f2f5;border-radius:10px}
+.pose-source button{flex:1;height:30px;gap:5px;font-size:12px;color:#656871}
+.pose-source svg{width:15px;height:15px}
+.pose-source button[aria-pressed=true]{background:white;color:#232429;box-shadow:0 1px 4px #1f243219}
+#sourceNote{line-height:1.5;margin-top:9px;font-size:12px}
+#loadPose{margin-top:12px;font-size:11px;color:#777982;padding:3px 0;gap:5px}
+#loadPose svg,#acceptMark svg{width:14px}
+#acceptMark{padding:4px 8px;background:white;color:#824700;border:1px solid #e6c891;margin-top:8px;font-size:12px;gap:4px}
+#advice.unsure{background:#fff8ee;color:#894e10}
+#advice.unsure strong{color:#894e10}
+.legend,.legend span,#contactRow{display:flex;align-items:center;font-size:12px;gap:7px}
+.legend{margin-top:13px;gap:22px}
+.legend span:before{content:'';border:2px solid #3276dc;border-radius:50%;width:7px;height:7px}
+.legend span+span:before{border-color:var(--accent);background:var(--accent);width:5px;height:5px}
+#advice{background:#fff3f1;color:#b0322e;font-size:12px;border-radius:7px;padding:9px 11px;font-variant-numeric:tabular-nums}
+#delta{font-weight:550}
+#measure,#reach{margin-top:4px;color:#764542;white-space:pre-line;text-wrap:pretty}
+#contactRow{margin-top:11px;cursor:pointer}
+#contact{accent-color:var(--accent);width:14px;height:14px}
+.float{display:flex;align-items:center;position:absolute;gap:2px;background:#fff;border-radius:12px;padding:5px;box-shadow:0 3px 12px #24242e0b,0 1px 3px #24242e0e,0 0 0 1px #2626350b}
+.float button{height:32px;min-width:32px}
+#tools{left:23px;top:50%;transform:translateY(-50%);flex-direction:column;gap:5px;padding:6px}
+#tools button{height:37px;width:37px;color:#484951}
+#tools button svg{width:20px;height:20px}
+#tools div{height:1px;width:23px;background:var(--border);margin:2px 0}
+#tools button.selected,#orbitbar button.selected{background:var(--tint);color:var(--accent)}
+#zoom{left:23px;bottom:22px;padding:4px 5px}
+#zoom button,#orbitbar button{height:30px}
+#ratio{font-size:12px;font-variant-numeric:tabular-nums;width:49px}
+.float .rule{margin:0 4px;height:16px}
+#dimensions{position:absolute;right:21px;bottom:26px;font-size:11px;color:#888b94;font-variant-numeric:tabular-nums;letter-spacing:.3px;pointer-events:none}
+#orbitbar{left:50%;transform:translateX(-50%);bottom:21px}
+#orbitbar button{padding:0 10px}
+#message{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);background:#23242beb;color:white;border-radius:9px;padding:9px 16px;box-shadow:0 3px 16px #2222;pointer-events:none;width:max-content;max-width:min(95%,500px);overflow-wrap:anywhere;font-size:12px}
+.inspector{width:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column}
+.inspector section{padding:18px var(--p) 21px;border-bottom:1px solid var(--border);flex:none}
+.inspector section:last-child,.inspector #preview,.inspector #camera{border:none}
+.heading{justify-content:space-between;height:26px}
+.heading button.icon{color:#777a82;width:30px;height:30px;margin-right:-6px}
+.heading button svg{width:16px;height:16px}
+.palette{justify-content:space-between;margin:19px 2px 21px}
+.swatch{height:24px;width:24px;border-radius:50%;background:var(--dot);position:relative}
+button.swatch:not(:disabled):hover{background:var(--dot);transform:scale(1.09)}
+.swatch.picked{outline:1.8px solid var(--dot);outline-offset:3px}
+label.swatch{background:conic-gradient(#fc5253,#fdba53,#a2d454,#35c899,#4da8fc,#9760f6,#fc5253);display:grid;place-items:center}
+label.swatch:before{content:"";height:16px;width:16px;border-radius:50%;background:#fff}
+label.swatch.picked:before{background:var(--dot)}
+label.swatch input{opacity:0;position:absolute;inset:0;cursor:pointer;width:100%;height:100%}
+.slider{gap:13px;margin-top:15px;width:100%;font-size:12px}
+.slider>span{flex:0 0 70px;white-space:nowrap;color:#54565d}
+.slider>input[type=range]{appearance:none;-webkit-appearance:none;flex:1;min-width:24px;height:4px;border-radius:3px;background:linear-gradient(to right,var(--accent) var(--pct),#e9eaee var(--pct));padding:0;touch-action:pan-y}
+.slider>input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;box-shadow:0 1px 3px #1c202329;background:white;width:14px;height:14px;border:1px solid #cdced3;border-radius:50%}
+.slider>input::-moz-range-thumb{box-shadow:0 1px 3px #1c202329;background:white;width:13px;height:13px;border:1px solid #cdced3;border-radius:50%}
+.slider>input:hover::-webkit-slider-thumb{border-color:var(--accent)}
+.slider output{width:58px;font-variant-numeric:tabular-nums;border:1px solid var(--border);height:28px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:6px;background:#fbfbfc}
+.slider small{color:#8e9098;font-size:11px}
+#stack{margin:10px -8px 0}
+.layer{padding:0 8px;height:39px;width:100%;gap:12px;text-align:left;font-size:13px}
+.layer .graphic{height:27px;width:27px;border-radius:6px;display:grid;place-items:center;background:#f7f7f8;overflow:hidden}
+.layer span:last-child{margin-left:auto;color:#6a6d77}
+.layer.off{opacity:.48}
+#base .slider{margin-top:6px}
+#preview{flex:1;display:flex;flex-direction:column;min-height:222px;max-height:430px}
+#mini{margin-top:14px;flex:1;position:relative;overflow:hidden;cursor:grab;border-radius:10px;background:radial-gradient(ellipse at 50% 32%,#fafafa,#f0f1f3);touch-action:none}
+#model{display:block;position:absolute;width:100%;height:100%;pointer-events:none}
+#mini button{position:absolute;height:28px;width:28px;color:#656974}
+#mini button:hover{background:#fff}
+#to3d{right:7px;top:7px}
+#orient{left:7px;bottom:7px}
+#orient svg{width:19px;height:19px}
+.note,#guide p{color:#71747e;font-size:12px;line-height:1.8;margin-top:14px}
+.ends{margin:2px 71px 0 61px;font-size:10px;color:var(--muted);justify-content:space-between}
+.picker{position:relative;margin:15px 0}
+.picker i{position:absolute;right:10px;pointer-events:none}
+select{appearance:none;border:1px solid var(--border);padding:7px 12px;width:100%}
+#overview{max-height:40vh;width:100%;object-fit:contain;margin-top:15px;border-radius:5px}
+dialog{border:none;outline:none;border-radius:16px;box-shadow:0 15px 90px #18121e21;padding:26px;color:var(--fg);width:min(395px,92vw)}
+dialog h2{font-size:17px}
+dialog::backdrop{background:#14121f39}
+#compareBaseline{font-size:12px;color:#565a63;padding:6px 7px;gap:5px;margin-right:-5px}
+#compareBaseline:hover{background:var(--tint);color:var(--accent)}
+#comparison{width:min(1080px,96vw);height:min(1000px,94dvh);max-width:96vw;max-height:94dvh;padding:0}
+#comparison[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto}
+.pairHeader,.pairFooter,.pairZoom,.pairFooter label{display:flex;align-items:center;gap:9px}
+.pairHeader{padding:13px 20px;border-bottom:1px solid var(--border)}
+.pairHeader h2{font-size:15px;text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden;margin-right:auto}
+#pairVersions button{padding:0 14px}
+#pairGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);background:#f3f4f6;padding:0 18px 16px;gap:15px}
+#pairGrid figure{margin:0;display:grid;grid-template-rows:40px minmax(0,1fr)}
+#pairGrid figcaption{text-align:center;align-self:center;font-size:13px;font-weight:560;color:#50535b}
+#pairGrid figure>div{overflow:hidden;background:white;border-radius:7px;touch-action:none;box-shadow:0 1px 4px #17233a12}
+#pairGrid.zoomed figure>div{cursor:grab}
+#pairGrid.zoomed figure>div:active{cursor:grabbing}
+#pairGrid canvas{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.pairFooter{padding:12px 20px 0;justify-content:space-between}
+.pairFooter label{cursor:pointer;gap:5px;font-size:12px}
+#pairShowArt{margin:0;accent-color:var(--accent)}
+.pairZoom{gap:2px;background:#f3f4f6;border-radius:8px;padding:3px}
+.pairZoom button{height:28px;width:30px}
+.pairZoom button:enabled:hover{background:white}
+#pairReset{width:48px;font-size:12px;font-variant-numeric:tabular-nums}
+#pairNote{text-align:center;margin:9px 12px 14px;font-size:12px;color:#656972}
+@media(max-width:700px){
+ #comparison{height:min(94dvh,calc(92vw + 150px))}
+ .pairHeader{padding:10px 12px;gap:5px;flex-wrap:wrap}
+ #pairVersions{order:1;width:100%}
+ .pairHeader h2{font-size:13px}
+ #pairVersions button{padding:0 7px}
+ #pairGrid{gap:6px;padding:0 6px 6px}
+ #pairGrid figcaption{font-size:11px}
+ .pairFooter{padding:10px 10px 0;gap:3px}
+ #pairSave{font-size:12px;padding:0 9px;height:34px}
+ #pairSave i{display:none}
+ #pairNote{font-size:11px}
+}
+dl{display:grid;grid-template-columns:1fr auto;gap:9px;font-size:12px;border-block:1px solid var(--border);padding:15px 0}
+dd{text-align:right;font-weight:550;margin:0}
+@media(max-height:820px){
+ .inspector section{padding-block:14px 16px}.slider{margin-top:11px}.palette{margin:14px 2px 15px}.layer{height:33px}#mini{margin-top:9px}#preview{min-height:193px}
+}
+@media(max-width:1180px){
+ :root{--rail:86px;--panel:266px;--p:18px}.art img{width:51px;height:72px}#add{width:55px;height:53px}#tools,#zoom{left:14px}#dimensions{right:14px}.slider{gap:9px}nav button{padding:0 13px}#fileName{max-width:13vw}
+}
+@media(max-width:980px){
+ #fileName,.brand .rule{display:none}.brand b{font-size:19px}#dimensions{display:none}header{padding:0 12px}.actions .rule{margin-inline:5px}.actions{gap:0}#tools{left:9px}#zoom{left:10px;bottom:12px}#tools button{width:32px;height:32px}#orbitbar{bottom:59px}
+}
+@media(max-width:880px){
+ .inspector{display:none;position:absolute;z-index:4;right:0;height:100%;box-shadow:-5px 0 30px #1e1e3212}
+ .inspector.open{display:flex}
+ #panel{display:flex;margin-right:3px}
+}
+@media(max-width:700px){
+ .brand b,.actions .rule,#export span,#export i:last-child{display:none}
+ header{height:55px;padding:0 9px}.logo{width:29px;height:29px}nav{left:48px;transform:none;padding:3px}nav button{padding:0 10px;font-size:12px}nav svg{display:none}
+ #export.primary{width:34px;height:33px;padding:0;margin-left:4px}
+ .rail{width:100%;height:72px;flex-direction:row;padding:0 14px;gap:15px;overflow:auto;border-top:1px solid var(--border);order:2}
+ .rail h3,.art span{display:none}.rail button.art{margin:0}.art img{width:35px;height:47px}#add{width:38px;height:49px}main{flex-direction:column}
+ .boardGroup,.boardGroup:first-of-type{margin:0;display:flex;align-items:center;gap:15px}
+ .boardGroup summary{width:auto;padding:0}
+ #boards,.boardGroup>div{flex-direction:row;gap:15px;padding:0}
+ #tools{padding:4px;gap:2px;top:auto;bottom:11px;left:10px;transform:none;flex-direction:row}#tools div{height:20px;width:1px;margin:0}#zoom{right:10px;left:auto;bottom:11px;padding:5px 3px}#zoom button{min-width:26px}#ratio{width:41px}#zoom .rule{margin:0}
+ #message{bottom:66px}.inspector{max-height:calc(100% - 72px)}
+}
+@media(max-width:375px){nav button{padding:0 6px}#zoom{right:4px}#tools{left:4px}#tools button{width:29px;min-width:29px}}
+
+#library{width:min(495px,95vw);max-height:92dvh;overflow-y:auto}
+.imports{display:flex;gap:10px}
+.imports button{flex:1}
+#choices{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+#choices button{flex-direction:column;border:1px solid var(--border);padding:4px 0 8px;gap:3px;border-radius:10px;font-size:12px;background:#f7f8fa;position:relative}
+#choices button.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:#e43934}
+#choices button.selected:before{content:'✓';position:absolute;top:5px;right:9px}
+#choices button:hover{border-color:var(--accent)}
+#choices canvas{height:clamp(72px,13vh,124px);object-fit:contain;max-width:100%}
+#loadInfo{font-size:12px}
+#switchRig{height:36px;border-radius:9px;padding:0 12px;gap:7px;margin-right:6px;border:1px solid #e3e3e7;background:#fff;font-weight:600}
+#switchRig span{color:#777981;font-weight:450;border-left:1px solid var(--border);padding-left:9px;margin-left:2px}
+#switchRig i:first-child{color:var(--accent)}
+#switchRig i:last-child svg{width:14px}
+#switchRig:hover{background:#fff5f4;border-color:#ffc9c6}
+#choices .selected:focus{outline:none}
+#choices button:focus-visible{outline:2px solid #353641;outline-offset:3px}
+#choices button.selected:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:1190px){#switchRig span{display:none}}
+@media(max-width:910px){
+ #switchRig{padding:0 9px;margin-right:5px}
+ #switchRig i:last-child{display:none}
+}
+@media(max-width:880px){
+ #switchRig{position:absolute;left:12px;top:calc(100% + 13px);padding:0 12px;border:0;box-shadow:0 1px 5px #24242e19,0 0 0 1px #2626350b}
+ #switchRig i:last-child{display:inline-flex}
+ nav{position:static;transform:none}
+}
+@media(min-width:701px) and (max-width:880px){#switchRig{left:96px}}
+@media(max-width:700px){#switchRig{height:32px}}
+@media(max-width:460px){
+ nav button{padding:0 7px}
+ nav [data-mode=body] span span{display:none}
+}
+@media(max-width:391px){
+ .brand{display:none}
+ nav button{padding:0 5px}
+}
+@media(max-width:350px){
+ header{padding:0 5px}
+ .actions button.icon{width:28px}
+ #orbitbar button{font-size:12px}
+}
+@media(max-width:530px){#library{padding:17px}#choices{gap:7px}#choices button{min-width:0;font-size:11px}}
+#add{flex-direction:column;gap:5px;font-size:11px}
+@media(min-width:701px){#add{width:76px}}
+#add:hover{border-color:var(--accent);color:var(--accent)}
+.inspector #fitPanel{padding-block:14px}
+.inspector #lensPanel{padding-block:13px 15px}
+#lensPanel .pose-source{margin-top:8px}
+#lensSliders .slider{margin-top:10px}
+#lensFraming{display:flex;gap:8px;margin-top:13px}
+#lensFraming button{flex:1;height:29px;border:1px solid var(--border);font-size:12px;border-radius:8px}
+#lensPanel .note{margin:10px 0 0}
+#autoFit{width:100%;height:36px;justify-content:flex-start;padding-inline:12px;color:#bf3934;background:var(--tint);font-size:13px;font-weight:600}
+#autoFit:hover{background:#ffe5e1}
+#autoFit span{margin-left:auto;color:#ad5b58;font-size:11px;font-weight:400}
+#autoStatus{font-size:12px;line-height:1.6;color:#62636b}
+#autoStatus strong{font-weight:600;color:#303238;display:flex;align-items:center;gap:6px;margin-bottom:3px;font-size:13px}
+#autoStatus strong svg,#done{color:#cf3d36}
+#done{font-size:12px;padding:4px 6px;gap:3px}
+#reviewPoints{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+#reviewPoints button{padding:6px 8px;color:#894e10;font-size:12px;background:#fff3df;border-radius:6px}
+#reviewPoints button:hover,#reviewPoints button.active{background:#ffe4b4}
+.pin.check,.pin.check.on{box-shadow:0 0 0 2px white,0 0 0 4px #efa338,0 0 0 5px #ffffffaa;z-index:1}
+.pin.check.on{z-index:2}
+#progress{position:absolute;top:22px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;border-radius:10px;box-shadow:0 3px 18px #262a3920;background:white;color:#34353c;padding:11px 16px;white-space:nowrap}
+#progress{width:max-content;max-width:94%;white-space:normal;overflow-wrap:anywhere}
+#progress i{border:2px solid #ffd5d2;border-top-color:var(--accent);border-radius:50%;width:15px;height:15px;flex:none;animation:scan 1s linear infinite}
+@keyframes scan{to{transform:rotate(360deg)}}
+@media(max-width:700px){#add span{display:none}}
+
+/* Multiple poses share the paper, while only the selected pose has handles. */
+.inspector #actors{padding-block:13px}
+#addPerson,#regionActions button{font-size:12px;color:#5b5d67;gap:4px;padding:5px 6px}
+#addPerson{color:#c93631;margin-right:-6px}
+#addPerson[aria-pressed=true],#regionActions button[aria-pressed=true]{background:#ffedeb;color:#bf3934}
+#regionActions{display:flex;gap:6px;flex-wrap:wrap}
+#cast{top:12px;left:50%;transform:translateX(-50%);max-width:calc(100% - 32px);gap:5px;padding:5px;z-index:2}
+#cast>span{white-space:nowrap;padding:0 7px 0 9px;font-size:12px;color:#646670}
+#personList{display:flex;gap:4px;min-width:0;overflow:auto;scrollbar-width:none;overscroll-behavior:contain}
+#personList button{height:38px;font-size:13px;gap:0;border:1px solid transparent;color:#575961;padding:0 11px 0 5px}
+#personList button canvas{width:28px;height:28px;border-radius:50%;background:#f2f3f6;margin-right:8px;box-shadow:0 0 0 1px #1c233712}
+#personList b{font-weight:600;font-variant-numeric:tabular-nums}
+#personList span{white-space:pre}
+#personList .pointed,#personList button:focus-visible{border-color:#de6258;outline:none;background:#fff8f7}
+#personList button[aria-pressed=true]{background:var(--tint);border-color:#ffbcb6;color:#b32f28}
+#soloRow,#locate{position:relative;display:flex;align-items:center;gap:5px;padding:0 9px;height:36px;white-space:nowrap;border-radius:8px;color:#50545f;font-size:12px;cursor:pointer}
+#locate{margin-left:6px}
+#locate:before{content:"";position:absolute;left:-6px;height:20px;border-left:1px solid var(--border)}
+#solo{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+#soloRow:hover{background:#f4f4f6}
+#soloRow:has(:focus-visible){outline:2px solid var(--accent)}
+#soloRow:has(:checked),#cast #locate[aria-pressed=true]{background:#313644;color:white}
+.multi #bodyStyle{margin-top:8px}
+#exports{width:240px}
+@media(max-width:880px){
+ #cast{left:auto;transform:none;right:10px;max-width:calc(100% - 140px);top:10px;padding:4px}
+ #cast>span,#personList span,#locate span{display:none}
+ #personList button{height:34px;padding:0 8px 0 4px}
+ #personList button canvas{margin-right:5px;width:25px;height:25px}
+ #soloRow,#locate{height:34px;padding:0 7px}
+}
+@media(max-width:520px){
+ body:has(#cast:not([hidden])) #switchRig i,#soloRow i{display:none}
+ #cast{max-width:calc(100% - 92px);gap:3px}
+ #locate{margin-left:4px}
+ #locate:before{left:-4px}
+ #personList button{padding:0 4px;font-size:12px}
+ #personList button canvas{width:23px;height:23px;margin-right:4px}
+}
+#exports .scope{color:#be3b34;font-size:11px;margin-left:auto}
+#bodyStyle{margin-top:10px}
+#regionActions{justify-content:space-between;margin:7px -6px -4px}
+#regionActions svg{width:14px;height:14px}
+#region{position:absolute;pointer-events:none;box-shadow:0 0 0 1px #fff9;outline:1.5px solid #3276dc;background:#3276dc14}
+#rotation{margin-top:12px;padding:12px 0;border-block:1px solid var(--border);font-size:13px}
+#rotation summary{cursor:pointer;font-weight:550}
+#rotation .heading{margin-top:12px}
+#rotation h3{color:#444650;font-weight:600}
+#rotation .slider{margin-top:7px}
+/* Annotation controls */
+#gtMenu{border-bottom:1px solid var(--border);padding-bottom:4px}
+#gtSave,#gtQuick{color:#c93631}
+#coverage{margin-top:12px}
+#coverage .heading{margin-bottom:5px;color:#666e7d;font-size:11px}
+#coverage h3{font-size:12px;color:#444650}
+#orderRow,.gtRow,.gtRow label{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#orderRow,#gtTools{color:#595d69;font-size:12px;margin-top:8px}
+#orderRow button,.gtRow button{height:27px;color:#2660a9;background:#f0f5fc;padding:0 8px}
+#orderRow button:hover,.gtRow button:hover{background:#e0ebfb}
+.gtRow+.gtRow{margin-top:7px}
+.gtRow input{margin:0 2px;accent-color:#3276dc}
+.gtRow [data-label]{flex:1;padding:0 4px}
+.gtRow button[aria-pressed=true]{background:#306ac2;color:white}
+#gtQuick{background:var(--tint);color:#bf3934}
+#gtInfo{margin-top:4px;color:#727480;font-size:11px}
+#manualPerson{color:#2862b2}
+.pin[data-label=occluded],.pin[data-label=out-of-frame]{border-style:dashed;background:#edebff;border-color:#7458b7}
+.pin[data-label=adjusted],.pin[data-label=confirmed]{box-shadow:0 0 0 1px white,0 0 0 3px #28a17d}
+#pins.raw #offsets{display:none}
+#pins.placing .pin{cursor:crosshair}
+#pins .pin.on{z-index:3}
+@media(min-width:701px){
+ .rail.review .art img{height:clamp(40px,calc((100dvh - 460px)/6),81px);width:54px;object-fit:contain;background:#f1f2f4}
+ .rail.review button.art{margin-bottom:13px;gap:6px}
+ .rail.review #boards{flex:none}
+ .rail.review #add{flex-shrink:0}
+ .rail.collection{padding-top:14px}
+ .rail.collection h3{display:none}
+ .rail.collection #add{height:49px;margin-bottom:19px}
+ .rail.collection #boards button.art{margin-bottom:10px;gap:3px}
+ .rail.collection #boards .art img{height:clamp(40px,calc((100dvh - 520px)/8),81px)}
+}
+.rail.collection #add{order:-1}
+.rail.review .art.framed img{object-fit:cover;object-position:center 30%}
+
+#gtTools{margin-bottom:10px}
+
+/* Projected joints live on a separate, screen-sized layer. They never
+   enter the shaded canvas or any of the PNG exports. */
+#bodyPins{position:absolute;pointer-events:none;touch-action:none}
+#bones{position:absolute;inset:0;overflow:visible}
+#bones line{stroke:#346bc1;stroke-width:1.45;opacity:.4;stroke-linecap:round}
+#bones .active{stroke:#1c65dc;stroke-width:2;opacity:.85}
+#bodyPins .pin{width:14px;height:14px;border-width:2px;box-shadow:0 0 0 1px #fffd,0 1px 4px #233d7240}
+#bodyPins .pin.on{z-index:2;box-shadow:0 0 0 2px #2674e4,0 0 0 5px #2674e434}
+#bodyPins .pin:before{inset:-5px}
+#bodyPins.horizontal .pin{cursor:ew-resize}
+#jointTag{position:absolute;transform:translate(16px,calc(-100% - 22px));background:#1e519cd9;color:white;font-size:11px;border-radius:6px;white-space:nowrap;padding:3px 7px;line-height:17px;z-index:1}
+#jointTag.left{transform:translate(calc(-100% - 16px),calc(-100% - 22px))}
+#orbitbar #showBodyPins{gap:4px}
+#bodyEdit .picker{margin:12px 0 8px}
+#editPose{font-size:12px;color:#c93631;padding:5px}
+#bodyEdit .note{margin-top:9px;line-height:1.55;font-size:12px}
+#bodyDepth .slider{margin-top:11px}
+#armFlip{margin-top:12px;border-top:1px solid var(--border);padding-top:11px}
+#armFlip h3{color:#40444b;font-weight:550}
+#armFlip span{font-size:11px;color:#757982}
+#armFlip div+div{display:flex;gap:7px;margin-top:6px}
+#armFlip button{flex:1;font-size:12px;color:#235baf;background:#f0f5fc;height:32px}
+#armFlip button:hover{background:#e4efff}
+#armFlip button:active{background:#cee0ff}
+@media(min-width:981px) and (max-width:1080px){#orbitbar{left:62%}}
+@media(max-width:700px){#orbitbar button{padding:0 8px}#bodyPins .pin:before{inset:-8px}}
+
+/* The upper inspector stays in place when a different figure is selected. */
+@media(min-width:881px){#switchRig{display:none}}
+.inspector{--p:19px;overscroll-behavior:contain}
+.inspector h2{font-size:13px;font-weight:600}
+.inspector>section{padding:16px var(--p) 18px}
+#peopleTitle,#inkValue{display:flex;gap:7px;align-items:center}
+#peopleTitle{color:#696b73;font-size:12px}
+#peopleTitle:before,#inkValue:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ink);box-shadow:inset 0 0 0 1px #0000000b}
+#actorTools{margin-top:12px;padding:3px;background:#f1f2f4;border-radius:9px}
+#actorTools button{font-size:13px;gap:6px;font-weight:500;height:34px;border-radius:7px}
+#actorTools button[aria-pressed=true]{font-weight:600;color:#25262b}
+#actorTools button[aria-pressed=true] svg{color:var(--accent)}
+#actorTools svg{width:16px;height:16px}
+#toolHint{font-size:12px;color:#72747d;line-height:18px;margin-top:11px}
+#manualControls{display:flex;align-items:center;gap:7px;margin-top:12px;font-size:12px}
+#manualControls .picker{margin:0;min-width:0;flex:1}
+#manualControls select{padding:6px 24px 6px 9px;height:32px;border-radius:7px}
+#manualControls .picker i{right:6px}
+#gtPlace{height:32px;padding-inline:9px;background:#f2f3f5;border-radius:7px}
+#gtPlace:hover,#gtPlace[aria-pressed=true]{color:#1b65c7;background:#e8f1ff}
+#done{padding-inline:2px}
+#done svg{width:14px}
+#backdrop .slider{margin-top:12px;gap:12px}
+#base.muted{opacity:.52}
+#toggleArt[aria-pressed=false]{color:#aaabb1}
+#base output{background:#f4f5f7;color:#35363c;border-color:transparent;font-weight:500;border-radius:6px}
+#rigControl kbd{font:11px/18px -apple-system,BlinkMacSystemFont,sans-serif;color:#797c85;min-width:20px;border:1px solid var(--border);border-radius:5px;text-align:center}
+#actorRig{width:100%;height:58px;justify-content:flex-start;gap:11px;margin-top:11px;padding:5px 12px 5px 6px;border:1px solid #e4e5e9;border-radius:9px}
+#actorRig canvas{width:44px;height:44px;border-radius:6px;background:linear-gradient(#f6f6f8,#e9eaee)}
+#actorRig span{font-weight:560;text-overflow:ellipsis;min-width:0;overflow:hidden}
+#actorRig b{margin-left:auto;font-size:12px;color:#6a6c76;font-weight:450}
+#actorRig i{margin-left:-7px;color:#73757c}
+#actorRig svg{width:15px}
+#actorRig:hover{border-color:#c9cbd1;background:#fafafc}
+
+/* Keep secondary controls out of the editing path until their row opens. */
+#advanced{flex:none;padding:7px 0 15px}
+#advanced>details>summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:0 var(--p);height:44px;font-size:13px;font-weight:500;color:#454750;list-style:none;outline-offset:-3px}
+#advanced>details>summary::-webkit-details-marker{display:none}
+#advanced>details>summary:hover{background:#f7f7f9}
+#advanced>details[open]{border-bottom:1px solid var(--border);margin-bottom:5px}
+#advanced>details[open]>summary{color:#22242b;font-weight:610}
+#advanced>details>summary i{color:#727681}
+#advanced>details>summary i:last-child{margin-left:auto;color:#9496a0;transition:transform .15s}
+#advanced>details>summary i:last-child svg{width:15px}
+#advanced>details[open]>summary i:last-child{transform:rotate(90deg)}
+#advanced>details>summary span{margin-left:auto;font-size:12px;font-weight:400;color:#747783;font-variant-numeric:tabular-nums}
+#advanced>details>summary span+i:last-child{margin-left:0}
+#advanced>details>section{padding:4px var(--p) 16px;border:0}
+#advanced .heading h2{font-size:12px;color:#696c75;font-weight:500}
+#advanced .note{font-size:12px}
+#advanced .palette{margin-block:10px 12px}
+#joints .legend{margin:0 0 10px}
+#gtTools{margin-bottom:12px}
+#mini{margin-top:0;min-height:222px}
+#advanced #shape .slider{margin-top:10px}
+#advanced #lensPanel .pose-source{margin-top:5px}
+#advanced #bodyDepth .slider{margin-top:0}
+#advanced #regionActions{margin-block:10px 0}
+@media(max-width:440px){
+ #tools{left:6px;gap:1px;padding:4px}
+ #tools button{width:30px}
+ #tools button svg{width:18px}
+ #zoom{right:6px}
+}
+@media(max-width:359px){
+ #tools button{width:27px}
+ #zoom button{min-width:23px}
+ #zoom #fit,#zoom .rule{display:none}
+}
+
+@media(min-width:961px){.brand .logo,.brand b,.brand .rule{display:none}.brand::before{content:"Sketch";color:#87878f;font-size:12px} #fileName{display:block}}</style>
+</head>
+<body>
+<header>
+ <div class="brand">
+   <svg class="logo" viewBox="0 0 38 38" aria-label="Redline"><path d="M5 24C2 15 19 3 28 5C39 8 22 21 12 21C17 19 23 23 26 28Q30 34 35 29M21 10Q11 19 7 33" stroke="currentColor" fill="none" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+   <b>Redline</b><i class="rule"></i><span id="fileName"></span>
+ </div>
+ <nav id="modes" aria-label="View">
+  <button data-mode="art"><i data-icon="Image"></i>Drawing</button>
+  <button data-mode="line" class="selected"><i data-icon="Layers"></i>Redlines</button>
+  <button data-mode="body" aria-label="3D Model"><i data-icon="Box"></i><span>3D<span> Model</span></span></button>
+ </nav>
+ <div class="actions">
+  <button id="panel" class="icon" title="Toggle properties" data-icon="PanelRight"></button>
+  <button id="undo" class="icon" title="Undo  ⌘ Z" data-icon="Undo2" disabled></button>
+  <button id="redo" class="icon" title="Redo  ⇧ ⌘ Z" data-icon="Redo2" disabled></button>
+  <i class="rule"></i>
+  <button id="switchRig" data-library aria-label="Change model" aria-haspopup="dialog" aria-controls="library" title="Change model  M"><i data-icon="Box"></i>Model<span>MakeHuman</span><i data-icon="ChevronDown"></i></button>
+  <button id="export" class="primary" aria-expanded="false" aria-haspopup="true"><i data-icon="Download"></i><span>Export</span><i data-icon="ChevronDown"></i></button>
+ </div>
+ <div class="pop" id="exports" hidden>
+  <div id="gtMenu" hidden>
+   <button id="gtSave"><i data-icon="FileJson"></i>Export GT annotations</button>
+   <button id="gtLoad"><i data-icon="FileJson"></i>Import GT annotations</button>
+   <input type="file" id="gtFile" accept=".json,application/json" hidden>
+  </div>
+  <h4>Export PNG</h4>
+  <button data-save="lines" title="Export redlines on a transparent background"><i data-icon="Layers"></i>Redlines only<span class="scope"></span></button>
+  <button data-save="overlay" title="Export redlines over the drawing"><i data-icon="FileImage"></i>With drawing<span class="scope"></span></button>
+  <button data-save="model"><i data-icon="Box"></i>Current 3D view</button>
+  <button data-save="turntable" title="Export line art from the current view on a transparent background"><i data-icon="PenTool"></i>Line art from this view</button>
+ </div>
+</header>
+<main>
+ <aside class="rail">
+  <h3>Boards</h3>
+  <div id="boards"></div>
+  <button id="add" title="Import an image and fit the model on this device"><i data-icon="Plus"></i><span>Import &amp; fit</span></button>
+  <input type="file" id="upload" accept="image/png,image/jpeg,image/webp" hidden>
+  <details class="boardGroup" name="gallery" id="baseline" hidden>
+   <summary><i data-icon="ChevronRight"></i>Baseline</summary>
+   <div id="baselineBoards"></div>
+  </details>
+  <details class="boardGroup" name="gallery" id="samples" hidden>
+   <summary><i data-icon="ChevronRight"></i>Manual presets</summary>
+   <div id="sampleBoards"></div>
+  </details>
+  <div class="grow"></div>
+  <button class="icon" id="help" title="Help and keyboard shortcuts" data-icon="CircleHelp"></button>
+ </aside>
+ <section id="stage" aria-label="Workspace">
+  <div id="view">
+   <div id="paper"><img id="image" alt="Original drawing" draggable="false"><canvas id="ink"></canvas><div id="pins"></div><div id="region" hidden></div></div>
+   <canvas id="sculpt" hidden></canvas>
+   <div id="bodyPins" hidden><svg id="bones" width="100%" height="100%" aria-hidden="true"></svg><span id="jointTag"></span></div>
+  </div>
+  <div id="cast" class="float" hidden>
+   <span>Figure</span>
+   <div id="personList" role="group" aria-label="Choose a figure to edit"></div>
+   <button id="locate" title="Follow the selected figure as you switch  G" aria-label="Focus on the selected figure" aria-pressed="false"><i data-icon="Focus"></i><span>Focus</span></button>
+   <label id="soloRow" title="Show and export redlines only for the selected figure">
+    <input type="checkbox" id="solo" aria-label="Show and export redlines only for the selected figure">
+    <i data-icon="Eye"></i>Solo
+   </label>
+  </div>
+  <div id="tools" class="float">
+   <button data-tool="move" title="Move  A" data-icon="Move"></button>
+   <button data-tool="pan" title="Pan  H" data-icon="Hand"></button>
+   <button data-tool="joint" title="Edit joints  V" data-icon="Waypoints"></button>
+   <div></div>
+   <button data-tool="pen" title="Pencil  B" data-icon="Pencil"></button>
+   <button data-tool="eraser" title="Eraser  E" data-icon="Eraser"></button>
+   <div></div>
+   <button id="compare" title="Hold to see the original  O" data-icon="Eye"></button>
+  </div>
+  <div id="zoom" class="float">
+   <button id="minus" title="Zoom out  −" data-icon="Minus"></button>
+   <button id="ratio" title="Toggle between actual size and fit to view"></button>
+   <button id="plus" title="Zoom in  +" data-icon="Plus"></button>
+   <i class="rule"></i>
+   <button id="fit" title="Fit to view  F" data-icon="Maximize"></button>
+  </div>
+  <span id="dimensions"></span>
+  <div id="orbitbar" class="float" hidden><button data-camera="0">Front</button><button data-camera="90">Side</button><button data-camera="180">Back</button><i class="rule"></i><button id="showBodyPins" title="Show or hide draggable joints" aria-pressed="true"><i data-icon="Waypoints"></i>Joints</button><button id="clayLines" title="Show structural redlines" data-icon="Layers"></button></div>
+  <div id="message" role="status" hidden></div>
+  <div id="progress" role="status" hidden><i></i><span></span></div>
+ </section>
+ <aside class="inspector" aria-label="Properties">
+  <section id="essentials">
+   <div class="heading">
+    <h2>Redlines</h2><span id="peopleTitle" hidden></span>
+    <button id="compareBaseline" hidden aria-haspopup="dialog" aria-controls="comparison"><i data-icon="GalleryHorizontalEnd"></i>Compare</button>
+   </div>
+   <div id="actorTools" class="pose-source" role="group" aria-label="Redline tools">
+    <button data-edit="move" title="Move  A"><i data-icon="Move"></i>Move</button>
+    <button data-edit="joint" title="Edit joints  V"><i data-icon="Waypoints"></i>Edit joints</button>
+   </div>
+   <p id="toolHint"></p>
+   <div id="manualControls" hidden>
+    <div class="picker"><select id="joint" aria-label="Choose a joint"></select><i data-icon="ChevronDown"></i></div>
+    <button id="gtPlace" title="You can also Shift-click the canvas">Place</button>
+    <button id="done" title="Finish editing joints and return to Move"><i data-icon="Check"></i>Done</button>
+   </div>
+  </section>
+  <section id="backdrop">
+   <div class="heading"><h2>Original</h2><button id="toggleArt" data-layer="art" class="icon" title="Show or hide the original drawing" aria-label="Show or hide the original drawing"></button></div>
+   <div id="base"></div>
+  </section>
+  <section id="bodyEdit" hidden>
+   <div class="heading"><h2>Edit joints</h2><button id="editPose">Edit on drawing</button></div>
+   <div class="picker"><select id="bodyJoint" aria-label="Choose a 3D joint"></select><i data-icon="ChevronDown"></i></div>
+   <div class="pose-source" role="group" aria-label="Joint drag mode">
+    <button id="viewPlane" aria-pressed="true">View plane</button>
+    <button id="depthOnly" aria-pressed="false">Depth only</button>
+   </div>
+   <p id="bodyHelp" class="note"></p>
+  </section>
+  <section id="rigControl">
+   <div class="heading"><h2>Model</h2><kbd>M</kbd></div>
+   <button id="actorRig" data-library aria-haspopup="dialog" aria-controls="library" title="Change the selected figure’s model  M">
+    <canvas width="92" height="92" aria-hidden="true"></canvas><span></span><b>Change</b><i data-icon="ChevronDown"></i>
+   </button>
+  </section>
+  <div id="advanced">
+   <details id="inkOptions">
+    <summary><i data-icon="Layers"></i>Lines &amp; layers<span id="inkValue"></span><i data-icon="ChevronRight"></i></summary>
+    <section id="styles">
+     <div class="heading"><h2>Line style</h2><button class="icon" id="resetStyle" title="Reset line style" data-icon="RotateCcw"></button></div>
+     <div class="palette" id="palette"></div>
+     <div id="strokeSize"></div>
+    </section>
+    <section id="layers">
+     <div class="heading"><h2>Layers</h2><button id="showLayers" class="icon" title="Show or hide all redlines" data-icon="Eye"></button></div>
+     <div id="stack"></div>
+     <button class="secondary" id="compareStructure" aria-haspopup="dialog" aria-controls="comparison"><i data-icon="GalleryHorizontalEnd"></i>Compare structure</button>
+    </section>
+   </details>
+   <details id="bodyOptions">
+    <summary><i data-icon="Move3d"></i>Depth &amp; arms<i data-icon="ChevronRight"></i></summary>
+    <section>
+     <div id="bodyDepth"></div>
+     <div class="ends"><span>Far</span><span>Near</span></div>
+     <div id="armFlip">
+      <div class="heading"><h3>Flip arm</h3><span>Keep front alignment</span></div>
+      <div><button data-flip-arm="0" title="Reverse the depth of the left elbow and wrist around the shoulder">Left arm</button><button data-flip-arm="1" title="Reverse the depth of the right elbow and wrist around the shoulder">Right arm</button></div>
+     </div>
+    </section>
+   </details>
+   <details id="lensOptions">
+    <summary><i data-icon="Aperture"></i>Projection<span id="lensValue"></span><i data-icon="ChevronRight"></i></summary>
+    <section id="lensPanel">
+     <div class="heading"><h2>Lens</h2><button id="resetLens" class="icon" title="Reset this figure’s lens settings to orthographic projection" data-icon="RotateCcw"></button></div>
+     <div class="pose-source" role="group" aria-label="Projection for the selected figure">
+      <button data-lens="ortho" title="Keep size constant at any depth">Ortho</button>
+      <button data-lens="perspective" title="Make closer parts look larger">Perspective</button>
+      <button data-lens="fisheye" title="Compress the edges and curve the contours">Fisheye</button>
+     </div>
+     <div id="lensSettings" hidden>
+      <div id="lensSliders"></div>
+      <div id="lensFraming"><button data-framing="center">Eye level</button><button data-framing="foot">Feet first</button></div>
+      <p class="note">Only this figure’s redlines and 3D view change. The drawing and joint marks stay in place.</p>
+     </div>
+    </section>
+   </details>
+   <details id="shapeOptions">
+    <summary><i data-icon="SlidersHorizontal"></i>Proportions<i data-icon="ChevronRight"></i></summary>
+    <section id="shape" hidden>
+     <div class="heading"><h2>Adjust model</h2><button class="icon" id="resetBody" title="Reset pose and proportions" data-icon="RotateCcw"></button></div>
+     <div id="placement"></div>
+     <details id="rotation">
+      <summary>Chest &amp; pelvis</summary>
+      <div id="chest"><div class="heading"><h3>Chest</h3><button class="icon" data-reset-frame="chest" title="Reset chest rotation" data-icon="RotateCcw"></button></div></div>
+      <div id="pelvis"><div class="heading"><h3>Pelvis</h3><button class="icon" data-reset-frame="pelvis" title="Reset pelvis rotation" data-icon="RotateCcw"></button></div></div>
+     </details>
+     <div id="measurements"></div>
+    </section>
+   </details>
+   <details id="peopleOptions">
+    <summary><i data-icon="UserRound"></i>Figures<i data-icon="ChevronRight"></i></summary>
+    <section id="actors" hidden>
+     <div class="heading"><h2 id="actorCount">Figures</h2><button id="addPerson" title="Draw a box around a missed figure"><i data-icon="Plus"></i>Add figure</button></div>
+     <div id="bodyStyle" class="pose-source" role="group" aria-label="Change the selected figure’s model">
+      <button data-template="Maid">Female</button><button data-template="Male">Male</button>
+     </div>
+     <div id="orderRow" hidden><span id="orderHint"></span><button id="toFront">Bring to front</button></div>
+     <div id="coverage">
+      <div class="heading"><h3>Joint scope</h3><span>Marks only</span></div>
+      <div class="pose-source" role="group" aria-label="Joint scope">
+       <button data-coverage="full">Full body</button><button data-coverage="upper">Upper body</button><button data-coverage="head">Head &amp; neck</button>
+      </div>
+     </div>
+     <div id="regionActions"><button id="manualPerson" title="Draw a box to add a standing model you can pose by hand">Add pose</button><button id="replacePerson" title="Draw a new box around this figure on the original drawing"><i data-icon="Scan"></i>Reframe</button><button id="removePerson">Remove</button></div>
+    </section>
+   </details>
+   <details id="fitOptions">
+    <summary><i data-icon="Scan"></i>Fit &amp; annotate<i data-icon="ChevronRight"></i></summary>
+    <section id="fitPanel">
+     <button id="autoFit" title="Detect figures in the original drawing and fit them on a new board"><i data-icon="Scan"></i>Auto fit<span>New board</span></button>
+     <div id="autoStatus" role="status" hidden></div>
+     <div id="reviewPoints" hidden></div>
+    </section>
+    <section id="reference" hidden>
+     <div class="pose-source" role="group" aria-label="Compare joint positions">
+      <button data-source="vision" title="Initial joint positions detected on this device"><i data-icon="Scan"></i>Vision estimate</button>
+      <button data-source="manual" title="Joint positions placed by hand on the original drawing"><i data-icon="Waypoints"></i>Manual</button>
+     </div>
+     <p class="note" id="sourceNote"></p>
+    </section>
+    <section id="joints" hidden>
+     <div class="legend"><span>Drawing marks</span><span>Model joints</span></div>
+     <div id="gtTools" hidden>
+      <div class="gtRow"><label><input id="gtRaw" type="checkbox">Show only the drawing and blue dots</label></div>
+      <div class="gtRow" aria-label="Selected joint status"><button data-label="confirmed">Confirm</button><button data-label="occluded" title="Mark as hidden behind something">Hidden</button><button data-label="out-of-frame" title="Mark as outside the frame">Outside</button><button data-label="unreviewed">Clear</button></div>
+      <div class="gtRow"><span id="gtCount"></span><button id="gtQuick">Export GT</button></div>
+      <p id="gtInfo"></p>
+     </div>
+     <div id="advice" role="status"><strong id="delta"></strong><p id="measure" hidden></p><p id="reach" hidden></p><button id="acceptMark" hidden><i data-icon="Check"></i>Confirm blue dot</button></div>
+     <label id="contactRow"><input type="checkbox" id="contact"><span></span></label>
+     <div id="depth"></div>
+     <div class="ends"><span>Far</span><span>Near</span></div>
+     <button id="loadPose" hidden title="Replace joint positions with JSON from vision.sh. You can undo this change."><i data-icon="FileJson"></i>Import Vision JSON</button>
+     <input type="file" id="poseFile" accept=".json,application/json" hidden>
+    </section>
+   </details>
+   <details id="previewOptions">
+    <summary><i data-icon="Box"></i>3D preview<i data-icon="ChevronRight"></i></summary>
+    <section id="preview">
+     <div id="mini" title="Drag to rotate the model. Double-click to reset the view.">
+      <canvas id="model"></canvas>
+      <button class="icon" id="to3d" title="Open 3D Model" data-icon="Maximize2"></button>
+      <button class="icon" id="orient" title="Reset view" data-icon="Orbit"></button>
+     </div>
+    </section>
+   </details>
+   <details id="cameraOptions">
+    <summary><i data-icon="Orbit"></i>View angle<i data-icon="ChevronRight"></i></summary>
+    <section id="camera" hidden>
+     <div class="heading"><h2>Rotate view</h2><button id="resetCamera" class="icon" title="Reset to front view" data-icon="RotateCcw"></button></div>
+     <div id="angles"></div>
+     <p class="note">Drag away from the blue dots to rotate. Scroll to zoom. Hold Space and drag to pan.</p>
+    </section>
+   </details>
+  </div>
+  <section id="info" hidden>
+   <div class="heading"><h2>Original</h2></div>
+   <img id="overview" alt="Board thumbnail">
+   <p class="note" id="details"></p>
+   <button id="start" class="secondary"><i data-icon="Layers"></i>Show redlines</button>
+  </section>
+ </aside>
+</main>
+<dialog id="comparison" aria-labelledby="pairTitle">
+ <div class="pairHeader">
+  <h2 id="pairTitle"></h2>
+  <div id="pairVersions" class="pose-source" role="group" aria-label="Version on the right">
+   <button data-right="current">Current board</button><button data-right="v2">V2 archive</button>
+  </div>
+  <button class="icon" id="pairClose" title="Close comparison" data-icon="X"></button>
+ </div>
+ <div id="pairGrid">
+  <figure><figcaption></figcaption><div><canvas></canvas></div></figure>
+  <figure><figcaption></figcaption><div><canvas></canvas></div></figure>
+ </div>
+ <div class="pairFooter">
+  <label><input type="checkbox" id="pairShowArt">Original</label>
+  <div class="pairZoom">
+   <button id="pairOut" title="Zoom out" data-icon="Minus"></button>
+   <button id="pairReset" title="Fit both drawings to the view">100%</button>
+   <button id="pairIn" title="Zoom in" data-icon="Plus"></button>
+  </div>
+  <button class="primary" id="pairSave" aria-label="Export comparison PNG"><i data-icon="Download"></i>Export PNG</button>
+ </div>
+ <p id="pairNote" role="status"></p>
+</dialog>
+<dialog id="library" aria-labelledby="library-title">
+ <div class="heading"><h2 id="library-title">Change model</h2><button class="icon" title="Close" id="closeLibrary" data-icon="X"></button></div>
+ <p class="note">Choose a model to redraw the redlines using its proportions. Your joint marks stay in place.</p>
+ <div id="choices"></div>
+ <div class="imports">
+  <button class="secondary" id="dirPick"><i data-icon="FolderOpen"></i>Open folder</button>
+  <button class="secondary" id="filePick"><i data-icon="FilePlus2"></i>Choose FBX files</button>
+ </div>
+ <input type="file" id="folder" webkitdirectory multiple hidden>
+ <input type="file" id="fbx" accept=".fbx" multiple hidden>
+ <p id="loadInfo" class="note" role="status">Redline supports eight Art series FBX models. Files stay in memory on this device. Select them again when you reopen Redline.</p>
+</dialog>
+<dialog id="guide">
+ <div class="heading"><h2>Using Redline</h2><button class="icon" id="close" title="Close" data-icon="X"></button></div>
+ <p>Drag a redline to move the whole figure. Double-click a redline to enter Edit joints, then drag the blue dots into place. Click Done to return to Move. Hold Space and drag to pan. On the right, adjust the opacity of the original drawing or change the model. Expand the sections below for projection, proportions and layers.</p>
+ <p>Open Projection and choose Perspective to enlarge nearby features or Fisheye to curve the edges. Try Feet first for a low angle that emphasizes the foot closest to the viewer. Adjust the strength, elevation and lens center. Switch back to Ortho to keep both lens settings for later. Reset clears them. The drawing, blue marks and pencil strokes stay fixed while the red dots and exported redlines follow the lens.</p>
+ <p id="baselineHelp" hidden></p>
+ <p>In Lines &amp; layers, click Compare structure. Both views use the same pose and lens. The right side adds construction lines and centerlines. Zoom and pan both views together. The exported PNG always includes the full drawing.</p>
+ <p>The 3D model and redlines share the same joints. Blue dots in 3D show where the joints can reach with fixed bone lengths. Drag a dot to change its target. In Side view, drag horizontally for depth or vertically for height. Choose Depth only to keep the blue dots fixed on the drawing. If an arm bends the wrong way, flip it under Depth &amp; arms. Left and right refer to the arm positions in the original drawing. Use the joint menu to pick overlapping joints.</p>
+ <p id="samplesHelp" hidden></p>
+ <p id="importHelp">Click Import &amp; fit or drop a drawing onto the canvas. Redline detects each figure on your device and uses RTMW to locate its joints. <span id="sampleFitHelp">For built-in drawings, click Auto fit to create a new board and keep your existing annotations.</span></p>
+ <p>Click a portrait above the canvas or press a number key to switch figures. In Move or Edit joints, click a redline or anywhere inside a figure. Hold Option or Alt and click repeatedly to cycle through overlapping figures. Press G to focus on a figure and again to restore the view. Solo shows and exports only that figure’s redlines. Joint edits, model changes, line styles, pencil strokes and erasing affect only the selected figure. Click Done to see all lines in their actual colors.</p>
+ <p><span data-requires-pose>Choose Add figure for a missed figure or Reframe to fit the selected figure again. Draw a box around one figure at a time. Press Esc to cancel. Overlapping figures can lead to missed detections or mismatched joints. </span>Choose Add pose and draw a box to place a standing model. Use Bring to front to change the stacking order without renumbering the figures.</p>
+ <p><span id="rigHelp">Redline suggests a model based on shoulder width, torso length and head size. Choose Female or Male, or press M to switch models. </span>Under Proportions, open Chest &amp; pelvis to tilt, twist or bend each part independently. Set an angle to zero to restore its initial value.</p>
+ <p data-requires-pose>Check the joints with orange rings first. Drag blue dots to correct their positions or adjust their depth. Click Done to hide the marks and press V to edit them again. Pay special attention to hidden joints, body orientation, limbs outside the frame, hands and feet. If detection fails, start with a standing pose or import a Vision JSON file.</p>
+ <dl>
+  <dt>Move</dt><dd>A</dd><dt>Edit joints</dt><dd>V</dd><dt>Pan</dt><dd>H or hold Space</dd><dt>Pencil / Eraser</dt><dd>B / E</dd>
+  <dt>Hold to see original</dt><dd>O</dd><dt>Zoom / Fit to view</dt><dd>Scroll / F</dd><dt>Undo / Redo</dt><dd>⌘ Z / ⇧ ⌘ Z</dd>
+ </dl>
+ <p>Press M to change models. Scale resizes the model and blue dots together. Rig size changes the model’s size around the midpoint between the shoulders while keeping the blue dots fixed. When you pin a wrist or ankle, the model reaches as close as it can to the target.</p>
+ <p>Offsets use pixels from the original drawing. If two adjacent blue dots are farther apart than the projected limb can reach, the panel shows both lengths. In Ortho, limbs pointing toward you appear shorter. Depth, hidden joints and hand and foot positions are estimates.</p>
+ <p>Pencil strokes and eraser marks move with the whole figure. They stay in place when you move a single joint, so pose the model before drawing details. Export a transparent PNG to use as a layer in your drawing app.</p>
+ <p>Images are processed on your device. Redline tries to save annotations for built-in review boards locally. Imported boards last only for this session. Export your work before closing the page.</p>
+</dialog>
+<script type="text/plain" id="ort-licenses">ONNX Runtime Web 1.22.0
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+RTMW-M (L→M) / MMPose
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright 2023 IDEA. All Rights Reserved.
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+
+
+   MMPose (https://github.com/open-mmlab/mmpose)
+   
+   Copyright 2018-2020 Open-MMLab.
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+YOLOX Nano HumanArt / MMPose (Tau-J/RTMPose), Apache 2.0 as above.
+
+Redline modification: selected RTMW-M (L→M) initializers rounded to FP16 for storage.
+</script>
+<script type="text/plain" id="ort-source">/*!
+ * ONNX Runtime Web v1.22.0
+ * Copyright (c) Microsoft Corporation. All rights reserved.
+ * Licensed under the MIT License.
+ */
+"use strict";var ort=(()=>{var je=Object.defineProperty;var An=Object.getOwnPropertyDescriptor;var On=Object.getOwnPropertyNames;var In=Object.prototype.hasOwnProperty;var Ve=(e=>typeof require<"u"?require:typeof Proxy<"u"?new Proxy(e,{get:(t,n)=>(typeof require<"u"?require:t)[n]}):e)(function(e){if(typeof require<"u")return require.apply(this,arguments);throw Error('Dynamic require of "'+e+'" is not supported')});var E=(e,t)=>()=>(e&&(t=e(e=0)),t);var be=(e,t)=>{for(var n in t)je(e,n,{get:t[n],enumerable:!0})},Pn=(e,t,n,o)=>{if(t&&typeof t=="object"||typeof t=="function")for(let r of On(t))!In.call(e,r)&&r!==n&&je(e,r,{get:()=>t[r],enumerable:!(o=An(t,r))||o.enumerable});return e};var Ye=e=>Pn(je({},"__esModule",{value:!0}),e);var ge,J,re,Ln,mt,qe=E(()=>{"use strict";ge=new Map,J=[],re=(e,t,n)=>{if(t&&typeof t.init=="function"&&typeof t.createInferenceSessionHandler=="function"){let o=ge.get(e);if(o===void 0)ge.set(e,{backend:t,priority:n});else{if(o.priority>n)return;if(o.priority===n&&o.backend!==t)throw new Error(`cannot register backend "${e}" using priority ${n}`)}if(n>=0){let r=J.indexOf(e);r!==-1&&J.splice(r,1);for(let i=0;i<J.length;i++)if(ge.get(J[i]).priority<=n){J.splice(i,0,e);return}J.push(e)}return}throw new TypeError("not a valid backend")},Ln=async e=>{let t=ge.get(e);if(!t)return"backend not found.";if(t.initialized)return t.backend;if(t.aborted)return t.error;{let n=!!t.initPromise;try{return n||(t.initPromise=t.backend.init(e)),await t.initPromise,t.initialized=!0,t.backend}catch(o){return n||(t.error=`${o}`,t.aborted=!0),t.error}finally{delete t.initPromise}}},mt=async e=>{let t=e.executionProviders||[],n=t.map(u=>typeof u=="string"?u:u.name),o=n.length===0?J:n,r,i=[],a=new Set;for(let u of o){let f=await Ln(u);typeof f=="string"?i.push({name:u,err:f}):(r||(r=f),r===f&&a.add(u))}if(!r)throw new Error(`no available backend found. ERR: ${i.map(u=>`[${u.name}] ${u.err}`).join(", ")}`);for(let{name:u,err:f}of i)n.includes(u)&&console.warn(`removing requested execution provider "${u}" from session options because it is not available: ${f}`);let s=t.filter(u=>a.has(typeof u=="string"?u:u.name));return[r,new Proxy(e,{get:(u,f)=>f==="executionProviders"?s:Reflect.get(u,f)})]}});var wt=E(()=>{"use strict";qe()});var ht,yt=E(()=>{"use strict";ht="1.22.0"});var bt,C,Je=E(()=>{"use strict";yt();bt="warning",C={wasm:{},webgl:{},webgpu:{},versions:{common:ht},set logLevel(e){if(e!==void 0){if(typeof e!="string"||["verbose","info","warning","error","fatal"].indexOf(e)===-1)throw new Error(`Unsupported logging level: ${e}`);bt=e}},get logLevel(){return bt}};Object.defineProperty(C,"logLevel",{enumerable:!0})});var O,gt=E(()=>{"use strict";Je();O=C});var Et,Tt,St=E(()=>{"use strict";Et=(e,t)=>{let n=typeof document<"u"?document.createElement("canvas"):new OffscreenCanvas(1,1);n.width=e.dims[3],n.height=e.dims[2];let o=n.getContext("2d");if(o!=null){let r,i;t?.tensorLayout!==void 0&&t.tensorLayout==="NHWC"?(r=e.dims[2],i=e.dims[3]):(r=e.dims[3],i=e.dims[2]);let a=t?.format!==void 0?t.format:"RGB",s=t?.norm,u,f;s===void 0||s.mean===void 0?u=[255,255,255,255]:typeof s.mean=="number"?u=[s.mean,s.mean,s.mean,s.mean]:(u=[s.mean[0],s.mean[1],s.mean[2],0],s.mean[3]!==void 0&&(u[3]=s.mean[3])),s===void 0||s.bias===void 0?f=[0,0,0,0]:typeof s.bias=="number"?f=[s.bias,s.bias,s.bias,s.bias]:(f=[s.bias[0],s.bias[1],s.bias[2],0],s.bias[3]!==void 0&&(f[3]=s.bias[3]));let c=i*r,l=0,d=c,p=c*2,w=-1;a==="RGBA"?(l=0,d=c,p=c*2,w=c*3):a==="RGB"?(l=0,d=c,p=c*2):a==="RBG"&&(l=0,p=c,d=c*2);for(let b=0;b<i;b++)for(let I=0;I<r;I++){let m=(e.data[l++]-f[0])*u[0],h=(e.data[d++]-f[1])*u[1],P=(e.data[p++]-f[2])*u[2],g=w===-1?255:(e.data[w++]-f[3])*u[3];o.fillStyle="rgba("+m+","+h+","+P+","+g+")",o.fillRect(I,b,1,1)}if("toDataURL"in n)return n.toDataURL();throw new Error("toDataURL is not supported")}else throw new Error("Can not access image data")},Tt=(e,t)=>{let n=typeof document<"u"?document.createElement("canvas").getContext("2d"):new OffscreenCanvas(1,1).getContext("2d"),o;if(n!=null){let r,i,a;t?.tensorLayout!==void 0&&t.tensorLayout==="NHWC"?(r=e.dims[2],i=e.dims[1],a=e.dims[3]):(r=e.dims[3],i=e.dims[2],a=e.dims[1]);let s=t!==void 0&&t.format!==void 0?t.format:"RGB",u=t?.norm,f,c;u===void 0||u.mean===void 0?f=[255,255,255,255]:typeof u.mean=="number"?f=[u.mean,u.mean,u.mean,u.mean]:(f=[u.mean[0],u.mean[1],u.mean[2],255],u.mean[3]!==void 0&&(f[3]=u.mean[3])),u===void 0||u.bias===void 0?c=[0,0,0,0]:typeof u.bias=="number"?c=[u.bias,u.bias,u.bias,u.bias]:(c=[u.bias[0],u.bias[1],u.bias[2],0],u.bias[3]!==void 0&&(c[3]=u.bias[3]));let l=i*r;if(t!==void 0&&(t.format!==void 0&&a===4&&t.format!=="RGBA"||a===3&&t.format!=="RGB"&&t.format!=="BGR"))throw new Error("Tensor format doesn't match input tensor dims");let d=4,p=0,w=1,b=2,I=3,m=0,h=l,P=l*2,g=-1;s==="RGBA"?(m=0,h=l,P=l*2,g=l*3):s==="RGB"?(m=0,h=l,P=l*2):s==="RBG"&&(m=0,P=l,h=l*2),o=n.createImageData(r,i);for(let S=0;S<i*r;p+=d,w+=d,b+=d,I+=d,S++)o.data[p]=(e.data[m++]-c[0])*f[0],o.data[w]=(e.data[h++]-c[1])*f[1],o.data[b]=(e.data[P++]-c[2])*f[2],o.data[I]=g===-1?255:(e.data[g++]-c[3])*f[3]}else throw new Error("Can not access image data");return o}});var Ze,At,Ot,It,Pt,Lt,xt=E(()=>{"use strict";Ee();Ze=(e,t)=>{if(e===void 0)throw new Error("Image buffer must be defined");if(t.height===void 0||t.width===void 0)throw new Error("Image height and width must be defined");if(t.tensorLayout==="NHWC")throw new Error("NHWC Tensor layout is not supported yet");let{height:n,width:o}=t,r=t.norm??{mean:255,bias:0},i,a;typeof r.mean=="number"?i=[r.mean,r.mean,r.mean,r.mean]:i=[r.mean[0],r.mean[1],r.mean[2],r.mean[3]??255],typeof r.bias=="number"?a=[r.bias,r.bias,r.bias,r.bias]:a=[r.bias[0],r.bias[1],r.bias[2],r.bias[3]??0];let s=t.format!==void 0?t.format:"RGBA",u=t.tensorFormat!==void 0&&t.tensorFormat!==void 0?t.tensorFormat:"RGB",f=n*o,c=u==="RGBA"?new Float32Array(f*4):new Float32Array(f*3),l=4,d=0,p=1,w=2,b=3,I=0,m=f,h=f*2,P=-1;s==="RGB"&&(l=3,d=0,p=1,w=2,b=-1),u==="RGBA"?P=f*3:u==="RBG"?(I=0,h=f,m=f*2):u==="BGR"&&(h=0,m=f,I=f*2);for(let S=0;S<f;S++,d+=l,w+=l,p+=l,b+=l)c[I++]=(e[d]+a[0])/i[0],c[m++]=(e[p]+a[1])/i[1],c[h++]=(e[w]+a[2])/i[2],P!==-1&&b!==-1&&(c[P++]=(e[b]+a[3])/i[3]);return u==="RGBA"?new U("float32",c,[1,4,n,o]):new U("float32",c,[1,3,n,o])},At=async(e,t)=>{let n=typeof HTMLImageElement<"u"&&e instanceof HTMLImageElement,o=typeof ImageData<"u"&&e instanceof ImageData,r=typeof ImageBitmap<"u"&&e instanceof ImageBitmap,i=typeof e=="string",a,s=t??{},u=()=>{if(typeof document<"u")return document.createElement("canvas");if(typeof OffscreenCanvas<"u")return new OffscreenCanvas(1,1);throw new Error("Canvas is not supported")},f=c=>typeof HTMLCanvasElement<"u"&&c instanceof HTMLCanvasElement||c instanceof OffscreenCanvas?c.getContext("2d"):null;if(n){let c=u();c.width=e.width,c.height=e.height;let l=f(c);if(l!=null){let d=e.height,p=e.width;if(t!==void 0&&t.resizedHeight!==void 0&&t.resizedWidth!==void 0&&(d=t.resizedHeight,p=t.resizedWidth),t!==void 0){if(s=t,t.tensorFormat!==void 0)throw new Error("Image input config format must be RGBA for HTMLImageElement");s.tensorFormat="RGBA",s.height=d,s.width=p}else s.tensorFormat="RGBA",s.height=d,s.width=p;l.drawImage(e,0,0),a=l.getImageData(0,0,p,d).data}else throw new Error("Can not access image data")}else if(o){let c,l;if(t!==void 0&&t.resizedWidth!==void 0&&t.resizedHeight!==void 0?(c=t.resizedHeight,l=t.resizedWidth):(c=e.height,l=e.width),t!==void 0&&(s=t),s.format="RGBA",s.height=c,s.width=l,t!==void 0){let d=u();d.width=l,d.height=c;let p=f(d);if(p!=null)p.putImageData(e,0,0),a=p.getImageData(0,0,l,c).data;else throw new Error("Can not access image data")}else a=e.data}else if(r){if(t===void 0)throw new Error("Please provide image config with format for Imagebitmap");let c=u();c.width=e.width,c.height=e.height;let l=f(c);if(l!=null){let d=e.height,p=e.width;return l.drawImage(e,0,0,p,d),a=l.getImageData(0,0,p,d).data,s.height=d,s.width=p,Ze(a,s)}else throw new Error("Can not access image data")}else{if(i)return new Promise((c,l)=>{let d=u(),p=f(d);if(!e||!p)return l();let w=new Image;w.crossOrigin="Anonymous",w.src=e,w.onload=()=>{d.width=w.width,d.height=w.height,p.drawImage(w,0,0,d.width,d.height);let b=p.getImageData(0,0,d.width,d.height);s.height=d.height,s.width=d.width,c(Ze(b.data,s))}});throw new Error("Input data provided is not supported - aborted tensor creation")}if(a!==void 0)return Ze(a,s);throw new Error("Input data provided is not supported - aborted tensor creation")},Ot=(e,t)=>{let{width:n,height:o,download:r,dispose:i}=t,a=[1,o,n,4];return new U({location:"texture",type:"float32",texture:e,dims:a,download:r,dispose:i})},It=(e,t)=>{let{dataType:n,dims:o,download:r,dispose:i}=t;return new U({location:"gpu-buffer",type:n??"float32",gpuBuffer:e,dims:o,download:r,dispose:i})},Pt=(e,t)=>{let{dataType:n,dims:o,download:r,dispose:i}=t;return new U({location:"ml-tensor",type:n??"float32",mlTensor:e,dims:o,download:r,dispose:i})},Lt=(e,t,n)=>new U({location:"cpu-pinned",type:e,data:t,dims:n??[t.length]})});var Z,de,vt,Bt,Ut=E(()=>{"use strict";Z=new Map([["float32",Float32Array],["uint8",Uint8Array],["int8",Int8Array],["uint16",Uint16Array],["int16",Int16Array],["int32",Int32Array],["bool",Uint8Array],["float64",Float64Array],["uint32",Uint32Array],["int4",Uint8Array],["uint4",Uint8Array]]),de=new Map([[Float32Array,"float32"],[Uint8Array,"uint8"],[Int8Array,"int8"],[Uint16Array,"uint16"],[Int16Array,"int16"],[Int32Array,"int32"],[Float64Array,"float64"],[Uint32Array,"uint32"]]),vt=!1,Bt=()=>{if(!vt){vt=!0;let e=typeof BigInt64Array<"u"&&BigInt64Array.from,t=typeof BigUint64Array<"u"&&BigUint64Array.from,n=globalThis.Float16Array,o=typeof n<"u"&&n.from;e&&(Z.set("int64",BigInt64Array),de.set(BigInt64Array,"int64")),t&&(Z.set("uint64",BigUint64Array),de.set(BigUint64Array,"uint64")),o?(Z.set("float16",n),de.set(n,"float16")):Z.set("float16",Uint16Array)}}});var _t,Mt,Dt=E(()=>{"use strict";Ee();_t=e=>{let t=1;for(let n=0;n<e.length;n++){let o=e[n];if(typeof o!="number"||!Number.isSafeInteger(o))throw new TypeError(`dims[${n}] must be an integer, got: ${o}`);if(o<0)throw new RangeError(`dims[${n}] must be a non-negative integer, got: ${o}`);t*=o}return t},Mt=(e,t)=>{switch(e.location){case"cpu":return new U(e.type,e.data,t);case"cpu-pinned":return new U({location:"cpu-pinned",data:e.data,type:e.type,dims:t});case"texture":return new U({location:"texture",texture:e.texture,type:e.type,dims:t});case"gpu-buffer":return new U({location:"gpu-buffer",gpuBuffer:e.gpuBuffer,type:e.type,dims:t});case"ml-tensor":return new U({location:"ml-tensor",mlTensor:e.mlTensor,type:e.type,dims:t});default:throw new Error(`tensorReshape: tensor location ${e.location} is not supported`)}}});var U,Ee=E(()=>{"use strict";St();xt();Ut();Dt();U=class{constructor(t,n,o){Bt();let r,i;if(typeof t=="object"&&"location"in t)switch(this.dataLocation=t.location,r=t.type,i=t.dims,t.location){case"cpu-pinned":{let s=Z.get(r);if(!s)throw new TypeError(`unsupported type "${r}" to create tensor from pinned buffer`);if(!(t.data instanceof s))throw new TypeError(`buffer should be of type ${s.name}`);this.cpuData=t.data;break}case"texture":{if(r!=="float32")throw new TypeError(`unsupported type "${r}" to create tensor from texture`);this.gpuTextureData=t.texture,this.downloader=t.download,this.disposer=t.dispose;break}case"gpu-buffer":{if(r!=="float32"&&r!=="float16"&&r!=="int32"&&r!=="int64"&&r!=="uint32"&&r!=="uint8"&&r!=="bool"&&r!=="uint4"&&r!=="int4")throw new TypeError(`unsupported type "${r}" to create tensor from gpu buffer`);this.gpuBufferData=t.gpuBuffer,this.downloader=t.download,this.disposer=t.dispose;break}case"ml-tensor":{if(r!=="float32"&&r!=="float16"&&r!=="int32"&&r!=="int64"&&r!=="uint32"&&r!=="uint64"&&r!=="int8"&&r!=="uint8"&&r!=="bool"&&r!=="uint4"&&r!=="int4")throw new TypeError(`unsupported type "${r}" to create tensor from MLTensor`);this.mlTensorData=t.mlTensor,this.downloader=t.download,this.disposer=t.dispose;break}default:throw new Error(`Tensor constructor: unsupported location '${this.dataLocation}'`)}else{let s,u;if(typeof t=="string")if(r=t,u=o,t==="string"){if(!Array.isArray(n))throw new TypeError("A string tensor's data must be a string array.");s=n}else{let f=Z.get(t);if(f===void 0)throw new TypeError(`Unsupported tensor type: ${t}.`);if(Array.isArray(n)){if(t==="float16"&&f===Uint16Array||t==="uint4"||t==="int4")throw new TypeError(`Creating a ${t} tensor from number array is not supported. Please use ${f.name} as data.`);t==="uint64"||t==="int64"?s=f.from(n,BigInt):s=f.from(n)}else if(n instanceof f)s=n;else if(n instanceof Uint8ClampedArray)if(t==="uint8")s=Uint8Array.from(n);else throw new TypeError("A Uint8ClampedArray tensor's data must be type of uint8");else if(t==="float16"&&n instanceof Uint16Array&&f!==Uint16Array)s=new globalThis.Float16Array(n.buffer,n.byteOffset,n.length);else throw new TypeError(`A ${r} tensor's data must be type of ${f}`)}else if(u=n,Array.isArray(t)){if(t.length===0)throw new TypeError("Tensor type cannot be inferred from an empty array.");let f=typeof t[0];if(f==="string")r="string",s=t;else if(f==="boolean")r="bool",s=Uint8Array.from(t);else throw new TypeError(`Invalid element type of data array: ${f}.`)}else if(t instanceof Uint8ClampedArray)r="uint8",s=Uint8Array.from(t);else{let f=de.get(t.constructor);if(f===void 0)throw new TypeError(`Unsupported type for tensor data: ${t.constructor}.`);r=f,s=t}if(u===void 0)u=[s.length];else if(!Array.isArray(u))throw new TypeError("A tensor's dims must be a number array");i=u,this.cpuData=s,this.dataLocation="cpu"}let a=_t(i);if(this.cpuData&&a!==this.cpuData.length&&!((r==="uint4"||r==="int4")&&Math.ceil(a/2)===this.cpuData.length))throw new Error(`Tensor's size(${a}) does not match data length(${this.cpuData.length}).`);this.type=r,this.dims=i,this.size=a}static async fromImage(t,n){return At(t,n)}static fromTexture(t,n){return Ot(t,n)}static fromGpuBuffer(t,n){return It(t,n)}static fromMLTensor(t,n){return Pt(t,n)}static fromPinnedBuffer(t,n,o){return Lt(t,n,o)}toDataURL(t){return Et(this,t)}toImageData(t){return Tt(this,t)}get data(){if(this.ensureValid(),!this.cpuData)throw new Error("The data is not on CPU. Use `getData()` to download GPU data to CPU, or use `texture` or `gpuBuffer` property to access the GPU data directly.");return this.cpuData}get location(){return this.dataLocation}get texture(){if(this.ensureValid(),!this.gpuTextureData)throw new Error("The data is not stored as a WebGL texture.");return this.gpuTextureData}get gpuBuffer(){if(this.ensureValid(),!this.gpuBufferData)throw new Error("The data is not stored as a WebGPU buffer.");return this.gpuBufferData}get mlTensor(){if(this.ensureValid(),!this.mlTensorData)throw new Error("The data is not stored as a WebNN MLTensor.");return this.mlTensorData}async getData(t){switch(this.ensureValid(),this.dataLocation){case"cpu":case"cpu-pinned":return this.data;case"texture":case"gpu-buffer":case"ml-tensor":{if(!this.downloader)throw new Error("The current tensor is not created with a specified data downloader.");if(this.isDownloading)throw new Error("The current tensor is being downloaded.");try{this.isDownloading=!0;let n=await this.downloader();return this.downloader=void 0,this.dataLocation="cpu",this.cpuData=n,t&&this.disposer&&(this.disposer(),this.disposer=void 0),n}finally{this.isDownloading=!1}}default:throw new Error(`cannot get data from location: ${this.dataLocation}`)}}dispose(){if(this.isDownloading)throw new Error("The current tensor is being downloaded.");this.disposer&&(this.disposer(),this.disposer=void 0),this.cpuData=void 0,this.gpuTextureData=void 0,this.gpuBufferData=void 0,this.mlTensorData=void 0,this.downloader=void 0,this.isDownloading=void 0,this.dataLocation="none"}ensureValid(){if(this.dataLocation==="none")throw new Error("The tensor is disposed.")}reshape(t){if(this.ensureValid(),this.downloader||this.disposer)throw new Error("Cannot reshape a tensor that owns GPU resource.");return Mt(this,t)}}});var N,Xe=E(()=>{"use strict";Ee();N=U});var Ke,Ct,Y,q,Qe=E(()=>{"use strict";Je();Ke=(e,t)=>{(typeof C.trace>"u"?!C.wasm.trace:!C.trace)||console.timeStamp(`${e}::ORT::${t}`)},Ct=(e,t)=>{let n=new Error().stack?.split(/\r\n|\r|\n/g)||[],o=!1;for(let r=0;r<n.length;r++){if(o&&!n[r].includes("TRACE_FUNC")){let i=`FUNC_${e}::${n[r].trim().split(" ")[1]}`;t&&(i+=`::${t}`),Ke("CPU",i);return}n[r].includes("TRACE_FUNC")&&(o=!0)}},Y=e=>{(typeof C.trace>"u"?!C.wasm.trace:!C.trace)||Ct("BEGIN",e)},q=e=>{(typeof C.trace>"u"?!C.wasm.trace:!C.trace)||Ct("END",e)}});var Te,Rt=E(()=>{"use strict";qe();Xe();Qe();Te=class e{constructor(t){this.handler=t}async run(t,n,o){Y();let r={},i={};if(typeof t!="object"||t===null||t instanceof N||Array.isArray(t))throw new TypeError("'feeds' must be an object that use input names as keys and OnnxValue as corresponding values.");let a=!0;if(typeof n=="object"){if(n===null)throw new TypeError("Unexpected argument[1]: cannot be null.");if(n instanceof N)throw new TypeError("'fetches' cannot be a Tensor");if(Array.isArray(n)){if(n.length===0)throw new TypeError("'fetches' cannot be an empty array.");a=!1;for(let f of n){if(typeof f!="string")throw new TypeError("'fetches' must be a string array or an object.");if(this.outputNames.indexOf(f)===-1)throw new RangeError(`'fetches' contains invalid output name: ${f}.`);r[f]=null}if(typeof o=="object"&&o!==null)i=o;else if(typeof o<"u")throw new TypeError("'options' must be an object.")}else{let f=!1,c=Object.getOwnPropertyNames(n);for(let l of this.outputNames)if(c.indexOf(l)!==-1){let d=n[l];(d===null||d instanceof N)&&(f=!0,a=!1,r[l]=d)}if(f){if(typeof o=="object"&&o!==null)i=o;else if(typeof o<"u")throw new TypeError("'options' must be an object.")}else i=n}}else if(typeof n<"u")throw new TypeError("Unexpected argument[1]: must be 'fetches' or 'options'.");for(let f of this.inputNames)if(typeof t[f]>"u")throw new Error(`input '${f}' is missing in 'feeds'.`);if(a)for(let f of this.outputNames)r[f]=null;let s=await this.handler.run(t,r,i),u={};for(let f in s)if(Object.hasOwnProperty.call(s,f)){let c=s[f];c instanceof N?u[f]=c:u[f]=new N(c.type,c.data,c.dims)}return q(),u}async release(){return this.handler.dispose()}static async create(t,n,o,r){Y();let i,a={};if(typeof t=="string"){if(i=t,typeof n=="object"&&n!==null)a=n;else if(typeof n<"u")throw new TypeError("'options' must be an object.")}else if(t instanceof Uint8Array){if(i=t,typeof n=="object"&&n!==null)a=n;else if(typeof n<"u")throw new TypeError("'options' must be an object.")}else if(t instanceof ArrayBuffer||typeof SharedArrayBuffer<"u"&&t instanceof SharedArrayBuffer){let c=t,l=0,d=t.byteLength;if(typeof n=="object"&&n!==null)a=n;else if(typeof n=="number"){if(l=n,!Number.isSafeInteger(l))throw new RangeError("'byteOffset' must be an integer.");if(l<0||l>=c.byteLength)throw new RangeError(`'byteOffset' is out of range [0, ${c.byteLength}).`);if(d=t.byteLength-l,typeof o=="number"){if(d=o,!Number.isSafeInteger(d))throw new RangeError("'byteLength' must be an integer.");if(d<=0||l+d>c.byteLength)throw new RangeError(`'byteLength' is out of range (0, ${c.byteLength-l}].`);if(typeof r=="object"&&r!==null)a=r;else if(typeof r<"u")throw new TypeError("'options' must be an object.")}else if(typeof o<"u")throw new TypeError("'byteLength' must be a number.")}else if(typeof n<"u")throw new TypeError("'options' must be an object.");i=new Uint8Array(c,l,d)}else throw new TypeError("Unexpected argument[0]: must be 'path' or 'buffer'.");let[s,u]=await mt(a),f=await s.createInferenceSessionHandler(i,u);return q(),new e(f)}startProfiling(){this.handler.startProfiling()}endProfiling(){this.handler.endProfiling()}get inputNames(){return this.handler.inputNames}get outputNames(){return this.handler.outputNames}get inputMetadata(){return this.handler.inputMetadata}get outputMetadata(){return this.handler.outputMetadata}}});var Ft,kt=E(()=>{"use strict";Rt();Ft=Te});var Nt=E(()=>{"use strict"});var Wt=E(()=>{"use strict"});var Gt=E(()=>{"use strict"});var $t=E(()=>{"use strict"});var et={};be(et,{InferenceSession:()=>Ft,TRACE:()=>Ke,TRACE_FUNC_BEGIN:()=>Y,TRACE_FUNC_END:()=>q,Tensor:()=>N,env:()=>O,registerBackend:()=>re});var X=E(()=>{"use strict";wt();gt();kt();Xe();Nt();Wt();Qe();Gt();$t()});var Se=E(()=>{"use strict"});var Vt={};be(Vt,{default:()=>xn});var Ht,jt,xn,Yt=E(()=>{"use strict";tt();K();Ae();Ht="ort-wasm-proxy-worker",jt=globalThis.self?.name===Ht;jt&&(self.onmessage=e=>{let{type:t,in:n}=e.data;try{switch(t){case"init-wasm":Oe(n.wasm).then(()=>{Ie(n).then(()=>{postMessage({type:t})},o=>{postMessage({type:t,err:o})})},o=>{postMessage({type:t,err:o})});break;case"init-ep":{let{epName:o,env:r}=n;Pe(r,o).then(()=>{postMessage({type:t})},i=>{postMessage({type:t,err:i})});break}case"copy-from":{let{buffer:o}=n,r=le(o);postMessage({type:t,out:r});break}case"create":{let{model:o,options:r}=n;Le(o,r).then(i=>{postMessage({type:t,out:i})},i=>{postMessage({type:t,err:i})});break}case"release":xe(n),postMessage({type:t});break;case"run":{let{sessionId:o,inputIndices:r,inputs:i,outputIndices:a,options:s}=n;ve(o,r,i,a,new Array(a.length).fill(null),s).then(u=>{u.some(f=>f[3]!=="cpu")?postMessage({type:t,err:"Proxy does not support non-cpu tensor location."}):postMessage({type:t,out:u},Ue([...i,...u]))},u=>{postMessage({type:t,err:u})});break}case"end-profiling":Be(n),postMessage({type:t});break;default:}}catch(o){postMessage({type:t,err:o})}});xn=jt?null:e=>new Worker(e??R,{type:"classic",name:Ht})});var vn,Bn,R,_e,nt,Un,_n,Zt,Mn,qt,Xt,Jt,Kt,Ae=E(()=>{"use strict";Se();vn=typeof location>"u"?void 0:location.origin,Bn=()=>{if(!!1)return typeof document<"u"?document.currentScript?.src:typeof self<"u"?self.location?.href:void 0},R=Bn(),_e=()=>{if(R&&!R.startsWith("blob:"))return R.substring(0,R.lastIndexOf("/")+1)},nt=(e,t)=>{try{let n=t??R;return(n?new URL(e,n):new URL(e)).origin===vn}catch{return!1}},Un=(e,t)=>{let n=t??R;try{return(n?new URL(e,n):new URL(e)).href}catch{return}},_n=(e,t)=>`${t??"./"}${e}`,Zt=async e=>{let n=await(await fetch(e,{credentials:"same-origin"})).blob();return URL.createObjectURL(n)},Mn=async e=>(await import(/*webpackIgnore:true*/e)).default,qt=(Yt(),Ye(Vt)).default,Xt=async()=>{if(!R)throw new Error("Failed to load proxy worker: cannot determine the script source URL.");if(nt(R))return[void 0,qt()];let e=await Zt(R);return[e,qt(e)]},Jt=void 0,Kt=async(e,t,n)=>{if(!e&&!t&&Jt&&R&&nt(R))return[void 0,Jt];{let o="ort-wasm-simd-threaded.mjs",r=e??Un(o,t),i=!!1&&n&&r&&!nt(r,t),a=i?await Zt(r):r??_n(o,t);return[i?a:void 0,await Mn(a)]}}});var rt,ot,Me,Qt,Dn,Cn,Rn,Oe,A,K=E(()=>{"use strict";Ae();ot=!1,Me=!1,Qt=!1,Dn=()=>{if(typeof SharedArrayBuffer>"u")return!1;try{return typeof MessageChannel<"u"&&new MessageChannel().port1.postMessage(new SharedArrayBuffer(1)),WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,5,4,1,3,1,1,10,11,1,9,0,65,0,254,16,2,0,26,11]))}catch{return!1}},Cn=()=>{try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,10,30,1,28,0,65,0,253,15,253,12,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,253,186,1,26,11]))}catch{return!1}},Rn=()=>{try{return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,19,1,17,0,65,1,253,15,65,2,253,15,65,3,253,15,253,147,2,11]))}catch{return!1}},Oe=async e=>{if(ot)return Promise.resolve();if(Me)throw new Error("multiple calls to 'initializeWebAssembly()' detected.");if(Qt)throw new Error("previous call to 'initializeWebAssembly()' failed.");Me=!0;let t=e.initTimeout,n=e.numThreads;if(e.simd!==!1){if(e.simd==="relaxed"){if(!Rn())throw new Error("Relaxed WebAssembly SIMD is not supported in the current environment.")}else if(!Cn())throw new Error("WebAssembly SIMD is not supported in the current environment.")}let o=Dn();n>1&&!o&&(typeof self<"u"&&!self.crossOriginIsolated&&console.warn("env.wasm.numThreads is set to "+n+", but this will not work unless you enable crossOriginIsolated mode. See https://web.dev/cross-origin-isolation-guide/ for more info."),console.warn("WebAssembly multi-threading is not supported in the current environment. Falling back to single-threading."),e.numThreads=n=1);let r=e.wasmPaths,i=typeof r=="string"?r:void 0,a=r?.mjs,s=a?.href??a,u=r?.wasm,f=u?.href??u,c=e.wasmBinary,[l,d]=await Kt(s,i,n>1),p=!1,w=[];if(t>0&&w.push(new Promise(b=>{setTimeout(()=>{p=!0,b()},t)})),w.push(new Promise((b,I)=>{let m={numThreads:n};if(c)m.wasmBinary=c;else if(f||i)m.locateFile=h=>f??i+h;else if(s&&s.indexOf("blob:")!==0)m.locateFile=h=>new URL(h,s).href;else if(l){let h=_e();h&&(m.locateFile=P=>h+P)}d(m).then(h=>{Me=!1,ot=!0,rt=h,b(),l&&URL.revokeObjectURL(l)},h=>{Me=!1,Qt=!0,I(h)})})),await Promise.race(w),p)throw new Error(`WebAssembly backend initializing failed due to timeout: ${t}ms`)},A=()=>{if(ot&&rt)return rt;throw new Error("WebAssembly is not initialized yet.")}});var F,pe,T,De=E(()=>{"use strict";K();F=(e,t)=>{let n=A(),o=n.lengthBytesUTF8(e)+1,r=n._malloc(o);return n.stringToUTF8(e,r,o),t.push(r),r},pe=(e,t,n,o)=>{if(typeof e=="object"&&e!==null){if(n.has(e))throw new Error("Circular reference in options");n.add(e)}Object.entries(e).forEach(([r,i])=>{let a=t?t+r:r;if(typeof i=="object")pe(i,a+".",n,o);else if(typeof i=="string"||typeof i=="number")o(a,i.toString());else if(typeof i=="boolean")o(a,i?"1":"0");else throw new Error(`Can't handle extra config type: ${typeof i}`)})},T=e=>{let t=A(),n=t.stackSave();try{let o=t.PTR_SIZE,r=t.stackAlloc(2*o);t._OrtGetLastError(r,r+o);let i=Number(t.getValue(r,o===4?"i32":"i64")),a=t.getValue(r+o,"*"),s=a?t.UTF8ToString(a):"";throw new Error(`${e} ERROR_CODE: ${i}, ERROR_MESSAGE: ${s}`)}finally{t.stackRestore(n)}}});var en,tn=E(()=>{"use strict";K();De();en=e=>{let t=A(),n=0,o=[],r=e||{};try{if(e?.logSeverityLevel===void 0)r.logSeverityLevel=2;else if(typeof e.logSeverityLevel!="number"||!Number.isInteger(e.logSeverityLevel)||e.logSeverityLevel<0||e.logSeverityLevel>4)throw new Error(`log serverity level is not valid: ${e.logSeverityLevel}`);if(e?.logVerbosityLevel===void 0)r.logVerbosityLevel=0;else if(typeof e.logVerbosityLevel!="number"||!Number.isInteger(e.logVerbosityLevel))throw new Error(`log verbosity level is not valid: ${e.logVerbosityLevel}`);e?.terminate===void 0&&(r.terminate=!1);let i=0;return e?.tag!==void 0&&(i=F(e.tag,o)),n=t._OrtCreateRunOptions(r.logSeverityLevel,r.logVerbosityLevel,!!r.terminate,i),n===0&&T("Can't create run options."),e?.extra!==void 0&&pe(e.extra,"",new WeakSet,(a,s)=>{let u=F(a,o),f=F(s,o);t._OrtAddRunConfigEntry(n,u,f)!==0&&T(`Can't set a run config entry: ${a} - ${s}.`)}),[n,o]}catch(i){throw n!==0&&t._OrtReleaseRunOptions(n),o.forEach(a=>t._free(a)),i}}});var Fn,kn,Nn,Ce,Wn,nn,rn=E(()=>{"use strict";K();De();Fn=e=>{switch(e){case"disabled":return 0;case"basic":return 1;case"extended":return 2;case"all":return 99;default:throw new Error(`unsupported graph optimization level: ${e}`)}},kn=e=>{switch(e){case"sequential":return 0;case"parallel":return 1;default:throw new Error(`unsupported execution mode: ${e}`)}},Nn=e=>{e.extra||(e.extra={}),e.extra.session||(e.extra.session={});let t=e.extra.session;t.use_ort_model_bytes_directly||(t.use_ort_model_bytes_directly="1"),e.executionProviders&&e.executionProviders.some(n=>(typeof n=="string"?n:n.name)==="webgpu")&&(e.enableMemPattern=!1)},Ce=(e,t,n,o)=>{let r=F(t,o),i=F(n,o);A()._OrtAddSessionConfigEntry(e,r,i)!==0&&T(`Can't set a session config entry: ${t} - ${n}.`)},Wn=async(e,t,n)=>{for(let o of t){let r=typeof o=="string"?o:o.name,i=[];switch(r){case"webnn":if(r="WEBNN",typeof o!="string"){let l=o?.deviceType;l&&Ce(e,"deviceType",l,n)}break;case"webgpu":if(r="JS",typeof o!="string"){let c=o;if(c?.preferredLayout){if(c.preferredLayout!=="NCHW"&&c.preferredLayout!=="NHWC")throw new Error(`preferredLayout must be either 'NCHW' or 'NHWC': ${c.preferredLayout}`);Ce(e,"preferredLayout",c.preferredLayout,n)}}break;case"wasm":case"cpu":continue;default:throw new Error(`not supported execution provider: ${r}`)}let a=F(r,n),s=i.length,u=0,f=0;if(s>0){u=A()._malloc(s*A().PTR_SIZE),n.push(u),f=A()._malloc(s*A().PTR_SIZE),n.push(f);for(let c=0;c<s;c++)A().setValue(u+c*A().PTR_SIZE,i[c][0],"*"),A().setValue(f+c*A().PTR_SIZE,i[c][1],"*")}await A()._OrtAppendExecutionProvider(e,a,u,f,s)!==0&&T(`Can't append execution provider: ${r}.`)}},nn=async e=>{let t=A(),n=0,o=[],r=e||{};Nn(r);try{let i=Fn(r.graphOptimizationLevel??"all"),a=kn(r.executionMode??"sequential"),s=typeof r.logId=="string"?F(r.logId,o):0,u=r.logSeverityLevel??2;if(!Number.isInteger(u)||u<0||u>4)throw new Error(`log serverity level is not valid: ${u}`);let f=r.logVerbosityLevel??0;if(!Number.isInteger(f)||f<0||f>4)throw new Error(`log verbosity level is not valid: ${f}`);let c=typeof r.optimizedModelFilePath=="string"?F(r.optimizedModelFilePath,o):0;if(n=t._OrtCreateSessionOptions(i,!!r.enableCpuMemArena,!!r.enableMemPattern,a,!!r.enableProfiling,0,s,u,f,c),n===0&&T("Can't create session options."),r.executionProviders&&await Wn(n,r.executionProviders,o),r.enableGraphCapture!==void 0){if(typeof r.enableGraphCapture!="boolean")throw new Error(`enableGraphCapture must be a boolean value: ${r.enableGraphCapture}`);Ce(n,"enableGraphCapture",r.enableGraphCapture.toString(),o)}if(r.freeDimensionOverrides)for(let[l,d]of Object.entries(r.freeDimensionOverrides)){if(typeof l!="string")throw new Error(`free dimension override name must be a string: ${l}`);if(typeof d!="number"||!Number.isInteger(d)||d<0)throw new Error(`free dimension override value must be a non-negative integer: ${d}`);let p=F(l,o);t._OrtAddFreeDimensionOverride(n,p,d)!==0&&T(`Can't set a free dimension override: ${l} - ${d}.`)}return r.extra!==void 0&&pe(r.extra,"",new WeakSet,(l,d)=>{Ce(n,l,d,o)}),[n,o]}catch(i){throw n!==0&&t._OrtReleaseSessionOptions(n)!==0&&T("Can't release session options."),o.forEach(a=>t._free(a)),i}}});var oe,Re,se,on,sn,Fe,ke,an,st=E(()=>{"use strict";oe=e=>{switch(e){case"int8":return 3;case"uint8":return 2;case"bool":return 9;case"int16":return 5;case"uint16":return 4;case"int32":return 6;case"uint32":return 12;case"float16":return 10;case"float32":return 1;case"float64":return 11;case"string":return 8;case"int64":return 7;case"uint64":return 13;case"int4":return 22;case"uint4":return 21;default:throw new Error(`unsupported data type: ${e}`)}},Re=e=>{switch(e){case 3:return"int8";case 2:return"uint8";case 9:return"bool";case 5:return"int16";case 4:return"uint16";case 6:return"int32";case 12:return"uint32";case 10:return"float16";case 1:return"float32";case 11:return"float64";case 8:return"string";case 7:return"int64";case 13:return"uint64";case 22:return"int4";case 21:return"uint4";default:throw new Error(`unsupported data type: ${e}`)}},se=(e,t)=>{let n=[-1,4,1,1,2,2,4,8,-1,1,2,8,4,8,-1,-1,-1,-1,-1,-1,-1,.5,.5][e],o=typeof t=="number"?t:t.reduce((r,i)=>r*i,1);return n>0?Math.ceil(o*n):void 0},on=e=>{switch(e){case"float16":return typeof Float16Array<"u"&&Float16Array.from?Float16Array:Uint16Array;case"float32":return Float32Array;case"uint8":return Uint8Array;case"int8":return Int8Array;case"uint16":return Uint16Array;case"int16":return Int16Array;case"int32":return Int32Array;case"bool":return Uint8Array;case"float64":return Float64Array;case"uint32":return Uint32Array;case"int64":return BigInt64Array;case"uint64":return BigUint64Array;default:throw new Error(`unsupported type: ${e}`)}},sn=e=>{switch(e){case"verbose":return 0;case"info":return 1;case"warning":return 2;case"error":return 3;case"fatal":return 4;default:throw new Error(`unsupported logging level: ${e}`)}},Fe=e=>e==="float32"||e==="float16"||e==="int32"||e==="int64"||e==="uint32"||e==="uint8"||e==="bool"||e==="uint4"||e==="int4",ke=e=>e==="float32"||e==="float16"||e==="int32"||e==="int64"||e==="uint32"||e==="uint64"||e==="int8"||e==="uint8"||e==="bool"||e==="uint4"||e==="int4",an=e=>{switch(e){case"none":return 0;case"cpu":return 1;case"cpu-pinned":return 2;case"texture":return 3;case"gpu-buffer":return 4;case"ml-tensor":return 5;default:throw new Error(`unsupported data location: ${e}`)}}});var me,at=E(()=>{"use strict";Se();me=async e=>{if(typeof e=="string")if(!1)try{let{readFile:t}=Ve("node:fs/promises");return new Uint8Array(await t(e))}catch(t){if(t.code==="ERR_FS_FILE_TOO_LARGE"){let{createReadStream:n}=Ve("node:fs"),o=n(e),r=[];for await(let i of o)r.push(i);return new Uint8Array(Buffer.concat(r))}throw t}else{let t=await fetch(e);if(!t.ok)throw new Error(`failed to load external data file: ${e}`);let n=t.headers.get("Content-Length"),o=n?parseInt(n,10):0;if(o<1073741824)return new Uint8Array(await t.arrayBuffer());{if(!t.body)throw new Error(`failed to load external data file: ${e}, no response body.`);let r=t.body.getReader(),i;try{i=new ArrayBuffer(o)}catch(s){if(s instanceof RangeError){let u=Math.ceil(o/65536);i=new WebAssembly.Memory({initial:u,maximum:u}).buffer}else throw s}let a=0;for(;;){let{done:s,value:u}=await r.read();if(s)break;let f=u.byteLength;new Uint8Array(i,a,f).set(u),a+=f}return new Uint8Array(i,0,o)}}else return e instanceof Blob?new Uint8Array(await e.arrayBuffer()):e instanceof Uint8Array?e:new Uint8Array(e)}});var Gn,Ie,Pe,ae,$n,un,le,Le,xe,fn,ve,Be,Ue,tt=E(()=>{"use strict";tn();rn();st();K();De();at();Gn=(e,t)=>{A()._OrtInit(e,t)!==0&&T("Can't initialize onnxruntime.")},Ie=async e=>{Gn(e.wasm.numThreads,sn(e.logLevel))},Pe=async(e,t)=>{A().asyncInit?.()},ae=new Map,$n=e=>{let t=A(),n=t.stackSave();try{let o=t.PTR_SIZE,r=t.stackAlloc(2*o);t._OrtGetInputOutputCount(e,r,r+o)!==0&&T("Can't get session input/output count.");let a=o===4?"i32":"i64";return[Number(t.getValue(r,a)),Number(t.getValue(r+o,a))]}finally{t.stackRestore(n)}},un=(e,t)=>{let n=A(),o=n.stackSave(),r=0;try{let i=n.PTR_SIZE,a=n.stackAlloc(2*i);n._OrtGetInputOutputMetadata(e,t,a,a+i)!==0&&T("Can't get session input/output metadata.");let u=Number(n.getValue(a,"*"));r=Number(n.getValue(a+i,"*"));let f=n.HEAP32[r/4];if(f===0)return[u,0];let c=n.HEAPU32[r/4+1],l=[];for(let d=0;d<c;d++){let p=Number(n.getValue(r+8+d*i,"*"));l.push(p!==0?n.UTF8ToString(p):Number(n.getValue(r+8+(d+c)*i,"*")))}return[u,f,l]}finally{n.stackRestore(o),r!==0&&n._OrtFree(r)}},le=e=>{let t=A(),n=t._malloc(e.byteLength);if(n===0)throw new Error(`Can't create a session. failed to allocate a buffer of size ${e.byteLength}.`);return t.HEAPU8.set(e,n),[n,e.byteLength]},Le=async(e,t)=>{let n,o,r=A();Array.isArray(e)?[n,o]=e:e.buffer===r.HEAPU8.buffer?[n,o]=[e.byteOffset,e.byteLength]:[n,o]=le(e);let i=0,a=0,s=0,u=[],f=[],c=[];try{if([a,u]=await nn(t),t?.externalData&&r.mountExternalData){let g=[];for(let S of t.externalData){let B=typeof S=="string"?S:S.path;g.push(me(typeof S=="string"?S:S.data).then(D=>{r.mountExternalData(B,D)}))}await Promise.all(g)}for(let g of t?.executionProviders??[])if((typeof g=="string"?g:g.name)==="webnn"){if(r.shouldTransferToMLTensor=!1,typeof g!="string"){let B=g,D=B?.context,_=B?.gpuDevice,te=B?.deviceType,fe=B?.powerPreference;D?r.currentContext=D:_?r.currentContext=await r.webnnCreateMLContext(_):r.currentContext=await r.webnnCreateMLContext({deviceType:te,powerPreference:fe})}else r.currentContext=await r.webnnCreateMLContext();break}i=await r._OrtCreateSession(n,o,a),r.webgpuOnCreateSession?.(i),i===0&&T("Can't create a session."),r.jsepOnCreateSession?.(),r.currentContext&&(r.webnnRegisterMLContext(i,r.currentContext),r.currentContext=void 0,r.shouldTransferToMLTensor=!0);let[l,d]=$n(i),p=!!t?.enableGraphCapture,w=[],b=[],I=[],m=[],h=[];for(let g=0;g<l;g++){let[S,B,D]=un(i,g);S===0&&T("Can't get an input name."),f.push(S);let _=r.UTF8ToString(S);w.push(_),I.push(B===0?{name:_,isTensor:!1}:{name:_,isTensor:!0,type:Re(B),shape:D})}for(let g=0;g<d;g++){let[S,B,D]=un(i,g+l);S===0&&T("Can't get an output name."),c.push(S);let _=r.UTF8ToString(S);b.push(_),m.push(B===0?{name:_,isTensor:!1}:{name:_,isTensor:!0,type:Re(B),shape:D})}return ae.set(i,[i,f,c,null,p,!1]),[i,w,b,I,m]}catch(l){throw f.forEach(d=>r._OrtFree(d)),c.forEach(d=>r._OrtFree(d)),s!==0&&r._OrtReleaseBinding(s)!==0&&T("Can't release IO binding."),i!==0&&r._OrtReleaseSession(i)!==0&&T("Can't release session."),l}finally{r._free(n),a!==0&&r._OrtReleaseSessionOptions(a)!==0&&T("Can't release session options."),u.forEach(l=>r._free(l)),r.unmountExternalData?.()}},xe=e=>{let t=A(),n=ae.get(e);if(!n)throw new Error(`cannot release session. invalid session id: ${e}`);let[o,r,i,a,s]=n;a&&(s&&t._OrtClearBoundOutputs(a.handle)!==0&&T("Can't clear bound outputs."),t._OrtReleaseBinding(a.handle)!==0&&T("Can't release IO binding.")),t.jsepOnReleaseSession?.(e),t.webnnOnReleaseSession?.(e),t.webgpuOnReleaseSession?.(e),r.forEach(u=>t._OrtFree(u)),i.forEach(u=>t._OrtFree(u)),t._OrtReleaseSession(o)!==0&&T("Can't release session."),ae.delete(e)},fn=async(e,t,n,o,r,i,a=!1)=>{if(!e){t.push(0);return}let s=A(),u=s.PTR_SIZE,f=e[0],c=e[1],l=e[3],d=l,p,w;if(f==="string"&&(l==="gpu-buffer"||l==="ml-tensor"))throw new Error("String tensor is not supported on GPU.");if(a&&l!=="gpu-buffer")throw new Error(`External buffer must be provided for input/output index ${i} when enableGraphCapture is true.`);if(l==="gpu-buffer"){let m=e[2].gpuBuffer;w=se(oe(f),c);{let h=s.jsepRegisterBuffer;if(!h)throw new Error('Tensor location "gpu-buffer" is not supported without using WebGPU.');p=h(o,i,m,w)}}else if(l==="ml-tensor"){let m=e[2].mlTensor;w=se(oe(f),c);let h=s.webnnRegisterMLTensor;if(!h)throw new Error('Tensor location "ml-tensor" is not supported without using WebNN.');p=h(o,m,oe(f),c)}else{let m=e[2];if(Array.isArray(m)){w=u*m.length,p=s._malloc(w),n.push(p);for(let h=0;h<m.length;h++){if(typeof m[h]!="string")throw new TypeError(`tensor data at index ${h} is not a string`);s.setValue(p+h*u,F(m[h],n),"*")}}else{let h=s.webnnIsGraphInput,P=s.webnnIsGraphOutput;if(f!=="string"&&h&&P){let g=s.UTF8ToString(r);if(h(o,g)||P(o,g)){let S=oe(f);w=se(S,c),d="ml-tensor";let B=s.webnnCreateTemporaryTensor,D=s.webnnUploadTensor;if(!B||!D)throw new Error('Tensor location "ml-tensor" is not supported without using WebNN.');let _=await B(o,S,c);D(_,new Uint8Array(m.buffer,m.byteOffset,m.byteLength)),p=_}else w=m.byteLength,p=s._malloc(w),n.push(p),s.HEAPU8.set(new Uint8Array(m.buffer,m.byteOffset,w),p)}else w=m.byteLength,p=s._malloc(w),n.push(p),s.HEAPU8.set(new Uint8Array(m.buffer,m.byteOffset,w),p)}}let b=s.stackSave(),I=s.stackAlloc(4*c.length);try{c.forEach((h,P)=>s.setValue(I+P*u,h,u===4?"i32":"i64"));let m=s._OrtCreateTensor(oe(f),p,w,I,c.length,an(d));m===0&&T(`Can't create tensor for input/output. session=${o}, index=${i}.`),t.push(m)}finally{s.stackRestore(b)}},ve=async(e,t,n,o,r,i)=>{let a=A(),s=a.PTR_SIZE,u=ae.get(e);if(!u)throw new Error(`cannot run inference. invalid session id: ${e}`);let f=u[0],c=u[1],l=u[2],d=u[3],p=u[4],w=u[5],b=t.length,I=o.length,m=0,h=[],P=[],g=[],S=[],B=a.stackSave(),D=a.stackAlloc(b*s),_=a.stackAlloc(b*s),te=a.stackAlloc(I*s),fe=a.stackAlloc(I*s);try{[m,h]=en(i);for(let y=0;y<b;y++)await fn(n[y],P,S,e,c[t[y]],t[y],p);for(let y=0;y<I;y++)await fn(r[y],g,S,e,l[o[y]],b+o[y],p);for(let y=0;y<b;y++)a.setValue(D+y*s,P[y],"*"),a.setValue(_+y*s,c[t[y]],"*");for(let y=0;y<I;y++)a.setValue(te+y*s,g[y],"*"),a.setValue(fe+y*s,l[o[y]],"*");a.jsepOnRunStart?.(f),a.webnnOnRunStart?.(f);let k;k=await a._OrtRun(f,_,D,b,fe,I,te,m),k!==0&&T("failed to call OrtRun().");let $=[],ct=[];for(let y=0;y<I;y++){let z=Number(a.getValue(te+y*s,"*"));if(z===g[y]){$.push(r[y]);continue}let dt=a.stackSave(),G=a.stackAlloc(4*s),ne=!1,x,M=0;try{a._OrtGetTensorData(z,G,G+s,G+2*s,G+3*s)!==0&&T(`Can't access output tensor data on index ${y}.`);let He=s===4?"i32":"i64",he=Number(a.getValue(G,He));M=a.getValue(G+s,"*");let lt=a.getValue(G+s*2,"*"),Sn=Number(a.getValue(G+s*3,He)),H=[];for(let v=0;v<Sn;v++)H.push(Number(a.getValue(lt+v*s,He)));a._OrtFree(lt)!==0&&T("Can't free memory for tensor dims.");let j=H.reduce((v,L)=>v*L,1);x=Re(he);let ce=d?.outputPreferredLocations[o[y]];if(x==="string"){if(ce==="gpu-buffer"||ce==="ml-tensor")throw new Error("String tensor is not supported on GPU.");let v=[];for(let L=0;L<j;L++){let V=a.getValue(M+L*s,"*"),ye=a.getValue(M+(L+1)*s,"*"),pt=L===j-1?void 0:ye-V;v.push(a.UTF8ToString(V,pt))}$.push([x,H,v,"cpu"])}else if(ce==="gpu-buffer"&&j>0){let v=a.jsepGetBuffer;if(!v)throw new Error('preferredLocation "gpu-buffer" is not supported without using WebGPU.');let L=v(M),V=se(he,j);if(V===void 0||!Fe(x))throw new Error(`Unsupported data type: ${x}`);ne=!0,$.push([x,H,{gpuBuffer:L,download:a.jsepCreateDownloader(L,V,x),dispose:()=>{a._OrtReleaseTensor(z)!==0&&T("Can't release tensor.")}},"gpu-buffer"])}else if(ce==="ml-tensor"&&j>0){let v=a.webnnEnsureTensor,L=a.webnnIsGraphInputOutputTypeSupported;if(!v||!L)throw new Error('preferredLocation "ml-tensor" is not supported without using WebNN.');if(se(he,j)===void 0||!ke(x))throw new Error(`Unsupported data type: ${x}`);if(!L(e,x,!1))throw new Error(`preferredLocation "ml-tensor" for ${x} output is not supported by current WebNN Context.`);let ye=await v(e,M,he,H,!1);ne=!0,$.push([x,H,{mlTensor:ye,download:a.webnnCreateMLTensorDownloader(M,x),dispose:()=>{a.webnnReleaseTensorId(M),a._OrtReleaseTensor(z)}},"ml-tensor"])}else if(ce==="ml-tensor-cpu-output"&&j>0){let v=a.webnnCreateMLTensorDownloader(M,x)(),L=$.length;ne=!0,ct.push((async()=>{let V=[L,await v];return a.webnnReleaseTensorId(M),a._OrtReleaseTensor(z),V})()),$.push([x,H,[],"cpu"])}else{let v=on(x),L=new v(j);new Uint8Array(L.buffer,L.byteOffset,L.byteLength).set(a.HEAPU8.subarray(M,M+L.byteLength)),$.push([x,H,L,"cpu"])}}finally{a.stackRestore(dt),x==="string"&&M&&a._free(M),ne||a._OrtReleaseTensor(z)}}d&&!p&&(a._OrtClearBoundOutputs(d.handle)!==0&&T("Can't clear bound outputs."),ae.set(e,[f,c,l,d,p,!1]));for(let[y,z]of await Promise.all(ct))$[y][2]=z;return $}finally{a.webnnOnRunEnd?.(f),a.stackRestore(B),P.forEach(k=>a._OrtReleaseTensor(k)),g.forEach(k=>a._OrtReleaseTensor(k)),S.forEach(k=>a._free(k)),m!==0&&a._OrtReleaseRunOptions(m),h.forEach(k=>a._free(k))}},Be=e=>{let t=A(),n=ae.get(e);if(!n)throw new Error("invalid session id");let o=n[0],r=t._OrtEndProfiling(o);r===0&&T("Can't get an profile file name."),t._OrtFree(r)},Ue=e=>{let t=[];for(let n of e){let o=n[2];!Array.isArray(o)&&"buffer"in o&&t.push(o.buffer)}return t}});var ee,W,we,We,Ge,Ne,it,ut,ie,ue,Hn,cn,dn,ln,pn,mn,wn,hn,ft=E(()=>{"use strict";X();tt();K();Ae();ee=()=>!!O.wasm.proxy&&typeof document<"u",we=!1,We=!1,Ge=!1,ut=new Map,ie=(e,t)=>{let n=ut.get(e);n?n.push(t):ut.set(e,[t])},ue=()=>{if(we||!We||Ge||!W)throw new Error("worker not ready")},Hn=e=>{switch(e.data.type){case"init-wasm":we=!1,e.data.err?(Ge=!0,it[1](e.data.err)):(We=!0,it[0]()),Ne&&(URL.revokeObjectURL(Ne),Ne=void 0);break;case"init-ep":case"copy-from":case"create":case"release":case"run":case"end-profiling":{let t=ut.get(e.data.type);e.data.err?t.shift()[1](e.data.err):t.shift()[0](e.data.out);break}default:}},cn=async()=>{if(!We){if(we)throw new Error("multiple calls to 'initWasm()' detected.");if(Ge)throw new Error("previous call to 'initWasm()' failed.");if(we=!0,ee())return new Promise((e,t)=>{W?.terminate(),Xt().then(([n,o])=>{try{W=o,W.onerror=i=>t(i),W.onmessage=Hn,it=[e,t];let r={type:"init-wasm",in:O};if(!r.in.wasm.wasmPaths&&n){let i=_e();i&&(r.in.wasm.wasmPaths=i)}W.postMessage(r),Ne=n}catch(r){t(r)}},t)});try{await Oe(O.wasm),await Ie(O),We=!0}catch(e){throw Ge=!0,e}finally{we=!1}}},dn=async e=>{if(ee())return ue(),new Promise((t,n)=>{ie("init-ep",[t,n]);let o={type:"init-ep",in:{epName:e,env:O}};W.postMessage(o)});await Pe(O,e)},ln=async e=>ee()?(ue(),new Promise((t,n)=>{ie("copy-from",[t,n]);let o={type:"copy-from",in:{buffer:e}};W.postMessage(o,[e.buffer])})):le(e),pn=async(e,t)=>{if(ee()){if(t?.preferredOutputLocation)throw new Error('session option "preferredOutputLocation" is not supported for proxy.');return ue(),new Promise((n,o)=>{ie("create",[n,o]);let r={type:"create",in:{model:e,options:{...t}}},i=[];e instanceof Uint8Array&&i.push(e.buffer),W.postMessage(r,i)})}else return Le(e,t)},mn=async e=>{if(ee())return ue(),new Promise((t,n)=>{ie("release",[t,n]);let o={type:"release",in:e};W.postMessage(o)});xe(e)},wn=async(e,t,n,o,r,i)=>{if(ee()){if(n.some(a=>a[3]!=="cpu"))throw new Error("input tensor on GPU is not supported for proxy.");if(r.some(a=>a))throw new Error("pre-allocated output tensor is not supported for proxy.");return ue(),new Promise((a,s)=>{ie("run",[a,s]);let u=n,f={type:"run",in:{sessionId:e,inputIndices:t,inputs:u,outputIndices:o,options:i}};W.postMessage(f,Ue(u))})}else return ve(e,t,n,o,r,i)},hn=async e=>{if(ee())return ue(),new Promise((t,n)=>{ie("end-profiling",[t,n]);let o={type:"end-profiling",in:e};W.postMessage(o)});Be(e)}});var yn,jn,$e,bn=E(()=>{"use strict";X();ft();st();Se();at();yn=(e,t)=>{switch(e.location){case"cpu":return[e.type,e.dims,e.data,"cpu"];case"gpu-buffer":return[e.type,e.dims,{gpuBuffer:e.gpuBuffer},"gpu-buffer"];case"ml-tensor":return[e.type,e.dims,{mlTensor:e.mlTensor},"ml-tensor"];default:throw new Error(`invalid data location: ${e.location} for ${t()}`)}},jn=e=>{switch(e[3]){case"cpu":return new N(e[0],e[2],e[1]);case"gpu-buffer":{let t=e[0];if(!Fe(t))throw new Error(`not supported data type: ${t} for deserializing GPU tensor`);let{gpuBuffer:n,download:o,dispose:r}=e[2];return N.fromGpuBuffer(n,{dataType:t,dims:e[1],download:o,dispose:r})}case"ml-tensor":{let t=e[0];if(!ke(t))throw new Error(`not supported data type: ${t} for deserializing MLTensor tensor`);let{mlTensor:n,download:o,dispose:r}=e[2];return N.fromMLTensor(n,{dataType:t,dims:e[1],download:o,dispose:r})}default:throw new Error(`invalid data location: ${e[3]}`)}},$e=class{async fetchModelAndCopyToWasmMemory(t){return ln(await me(t))}async loadModel(t,n){Y();let o;typeof t=="string"?o=await this.fetchModelAndCopyToWasmMemory(t):o=t,[this.sessionId,this.inputNames,this.outputNames,this.inputMetadata,this.outputMetadata]=await pn(o,n),q()}async dispose(){return mn(this.sessionId)}async run(t,n,o){Y();let r=[],i=[];Object.entries(t).forEach(d=>{let p=d[0],w=d[1],b=this.inputNames.indexOf(p);if(b===-1)throw new Error(`invalid input '${p}'`);r.push(w),i.push(b)});let a=[],s=[];Object.entries(n).forEach(d=>{let p=d[0],w=d[1],b=this.outputNames.indexOf(p);if(b===-1)throw new Error(`invalid output '${p}'`);a.push(w),s.push(b)});let u=r.map((d,p)=>yn(d,()=>`input "${this.inputNames[i[p]]}"`)),f=a.map((d,p)=>d?yn(d,()=>`output "${this.outputNames[s[p]]}"`):null),c=await wn(this.sessionId,i,u,s,f,o),l={};for(let d=0;d<c.length;d++)l[this.outputNames[s[d]]]=a[d]??jn(c[d]);return q(),l}startProfiling(){}endProfiling(){hn(this.sessionId)}}});var En={};be(En,{OnnxruntimeWebAssemblyBackend:()=>ze,initializeFlags:()=>gn,wasmBackend:()=>Vn});var gn,ze,Vn,Tn=E(()=>{"use strict";X();ft();bn();gn=()=>{(typeof O.wasm.initTimeout!="number"||O.wasm.initTimeout<0)&&(O.wasm.initTimeout=0);let e=O.wasm.simd;if(typeof e!="boolean"&&e!==void 0&&e!=="fixed"&&e!=="relaxed"&&(console.warn(`Property "env.wasm.simd" is set to unknown value "${e}". Reset it to \`false\` and ignore SIMD feature checking.`),O.wasm.simd=!1),typeof O.wasm.proxy!="boolean"&&(O.wasm.proxy=!1),typeof O.wasm.trace!="boolean"&&(O.wasm.trace=!1),typeof O.wasm.numThreads!="number"||!Number.isInteger(O.wasm.numThreads)||O.wasm.numThreads<=0)if(typeof self<"u"&&!self.crossOriginIsolated)O.wasm.numThreads=1;else{let t=typeof navigator>"u"?Ve("node:os").cpus().length:navigator.hardwareConcurrency;O.wasm.numThreads=Math.min(4,Math.ceil((t||1)/2))}},ze=class{async init(t){gn(),await cn(),await dn(t)}async createInferenceSessionHandler(t,n){let o=new $e;return await o.loadModel(t,n),o}},Vn=new ze});var qn={};be(qn,{InferenceSession:()=>Ft,TRACE:()=>Ke,TRACE_FUNC_BEGIN:()=>Y,TRACE_FUNC_END:()=>q,Tensor:()=>N,default:()=>Yn,env:()=>O,registerBackend:()=>re});X();X();X();var zt="1.22.0";var Yn=et;{let e=(Tn(),Ye(En)).wasmBackend;re("cpu",e,10),re("wasm",e,10)}Object.defineProperty(O.versions,"web",{value:zt,enumerable:!0});return Ye(qn);})();
+typeof exports=="object"&&typeof module=="object"&&(module.exports=ort);
+
+self.posePacking={"size": 128976616, "spans": [[26145, 9216], [490, 36864], [875, 147456], [48, 384], [61, 589824], [48, 768], [81, 256], [64, 256], [22, 648], [134, 5184], [134, 10368], [232, 41472], [424, 4608], [232, 4608], [232, 20736], [230, 1200], [230, 2304], [232, 20736], [230, 1200], [230, 2304], [232, 9216], [425, 165888], [810, 18432], [425, 18432], [424, 82944], [422, 2400], [424, 9216], [424, 82944], [422, 2400], [424, 9216], [424, 82944], [422, 2400], [424, 9216], [424, 82944], [422, 2400], [424, 9216], [426, 36864], [813, 663552], [17, 384], [26, 73728], [811, 73728], [811, 331776], [810, 4800], [811, 36864], [811, 331776], [810, 4800], [811, 36864], [811, 331776], [810, 4800], [811, 36864], [811, 331776], [810, 4800], [811, 36864], [811, 147456], [17, 384], [28, 2654208], [17, 768], [26, 294912], [17, 384], [28, 1179648], [17, 768], [26, 294912], [17, 384], [26, 294912], [17, 384], [28, 1327104], [17, 384], [25, 9600], [17, 384], [26, 147456], [17, 384], [28, 1327104], [17, 384], [25, 9600], [17, 384], [26, 147456], [17, 384], [28, 589824], [17, 768], [26, 294912], [17, 384], [26, 147456], [811, 147456], [811, 331776], [810, 4800], [811, 36864], [811, 331776], [810, 4800], [811, 36864], [811, 147456], [17, 384], [26, 73728], [810, 36864], [425, 36864], [424, 82944], [422, 2400], [424, 9216], [424, 82944], [422, 2400], [424, 9216], [426, 36864], [811, 331776], [811, 73728], [811, 73728], [811, 331776], [810, 4800], [811, 36864], [811, 331776], [810, 4800], [811, 36864], [811, 147456], [17, 384], [28, 1327104], [17, 384], [26, 294912], [17, 384], [26, 294912], [17, 384], [28, 1327104], [17, 384], [25, 9600], [17, 384], [26, 147456], [17, 384], [28, 1327104], [17, 384], [25, 9600], [17, 384], [26, 147456], [17, 384], [28, 589824], [17, 768], [28, 5005056], [577, 1806336], [813, 3753792], [646, 6144], [38, 24576], [38, 294912], [23, 256], [22, 131072], [22, 98304], [22, 131072]], "source": "68db326c5c6f3273456f803eae0faf5440478369f2c3ee67258d2f36512e8d76", "sha256": "21c323304b4bfe9befc592ccc83cf923eb150fc70c9c3699cefee887b6c5e03e"};
+self.ortModuleSource="var ortWasmThreaded = (() => {\n  var _scriptName = import.meta.url;\n  \n  return (\nasync function(moduleArg = {}) {\n  var moduleRtn;\n\nvar f=moduleArg,aa,ba,ca=new Promise((a,b)=>{aa=a;ba=b}),da=\"object\"==typeof window,k=\"undefined\"!=typeof WorkerGlobalScope,l=\"object\"==typeof process&&\"object\"==typeof process.versions&&\"string\"==typeof process.versions.node&&\"renderer\"!=process.type,m=k&&self.name?.startsWith(\"em-pthread\");if(l){const {createRequire:a}=await import(\"module\");var require=a(import.meta.url),n=require(\"worker_threads\");global.Worker=n.Worker;m=(k=!n.jb)&&\"em-pthread\"==n.workerData}\nf.mountExternalData=(a,b)=>{a.startsWith(\"./\")&&(a=a.substring(2));(f.Sa||(f.Sa=new Map)).set(a,b)};f.unmountExternalData=()=>{delete f.Sa};var SharedArrayBuffer=globalThis.SharedArrayBuffer??(new WebAssembly.Memory({initial:0,maximum:0,lb:!0})).buffer.constructor,ea=Object.assign({},f),fa=\"./this.program\",q=(a,b)=>{throw b;},r=\"\",ha,t;\nif(l){var fs=require(\"fs\"),ia=require(\"path\");import.meta.url.startsWith(\"data:\")||(r=ia.dirname(require(\"url\").fileURLToPath(import.meta.url))+\"/\");t=a=>{a=u(a)?new URL(a):a;return fs.readFileSync(a)};ha=async a=>{a=u(a)?new URL(a):a;return fs.readFileSync(a,void 0)};!f.thisProgram&&1<process.argv.length&&(fa=process.argv[1].replace(/\\\\/g,\"/\"));process.argv.slice(2);q=(a,b)=>{process.exitCode=a;throw b;}}else if(da||k)k?r=self.location.href:\"undefined\"!=typeof document&&document.currentScript&&\n(r=document.currentScript.src),_scriptName&&(r=_scriptName),r.startsWith(\"blob:\")?r=\"\":r=r.slice(0,r.replace(/[?#].*/,\"\").lastIndexOf(\"/\")+1),l||(k&&(t=a=>{var b=new XMLHttpRequest;b.open(\"GET\",a,!1);b.responseType=\"arraybuffer\";b.send(null);return new Uint8Array(b.response)}),ha=async a=>{if(u(a))return new Promise((c,d)=>{var e=new XMLHttpRequest;e.open(\"GET\",a,!0);e.responseType=\"arraybuffer\";e.onload=()=>{200==e.status||0==e.status&&e.response?c(e.response):d(e.status)};e.onerror=d;e.send(null)});\nvar b=await fetch(a,{credentials:\"same-origin\"});if(b.ok)return b.arrayBuffer();throw Error(b.status+\" : \"+b.url);});var ja=console.log.bind(console),ka=console.error.bind(console);l&&(ja=(...a)=>fs.writeSync(1,a.join(\" \")+\"\\n\"),ka=(...a)=>fs.writeSync(2,a.join(\" \")+\"\\n\"));var la=ja,w=ka;Object.assign(f,ea);ea=null;var x=f.wasmBinary,y,ma,z=!1,A,B,na,oa,pa,qa,ra,C,sa,u=a=>a.startsWith(\"file://\");function D(){y.buffer!=B.buffer&&E();return B}function F(){y.buffer!=B.buffer&&E();return na}\nfunction ta(){y.buffer!=B.buffer&&E();return oa}function G(){y.buffer!=B.buffer&&E();return pa}function H(){y.buffer!=B.buffer&&E();return qa}function va(){y.buffer!=B.buffer&&E();return ra}function I(){y.buffer!=B.buffer&&E();return sa}\nif(m){var wa;if(l){var xa=n.parentPort;xa.on(\"message\",b=>onmessage({data:b}));Object.assign(globalThis,{self:global,postMessage:b=>xa.postMessage(b)})}var ya=!1;w=function(...b){b=b.join(\" \");l?fs.writeSync(2,b+\"\\n\"):console.error(b)};self.alert=function(...b){postMessage({Ra:\"alert\",text:b.join(\" \"),eb:J()})};self.onunhandledrejection=b=>{throw b.reason||b;};function a(b){try{var c=b.data,d=c.Ra;if(\"load\"===d){let e=[];self.onmessage=g=>e.push(g);self.startWorker=()=>{postMessage({Ra:\"loaded\"});\nfor(let g of e)a(g);self.onmessage=a};for(const g of c.Za)if(!f[g]||f[g].proxy)f[g]=(...h)=>{postMessage({Ra:\"callHandler\",Ya:g,args:h})},\"print\"==g&&(la=f[g]),\"printErr\"==g&&(w=f[g]);y=c.gb;E();wa(c.hb)}else if(\"run\"===d){za(c.Qa);Aa(c.Qa,0,0,1,0,0);Ba();Ca(c.Qa);ya||=!0;try{Da(c.bb,c.Va)}catch(e){if(\"unwind\"!=e)throw e;}}else\"setimmediate\"!==c.target&&(\"checkMailbox\"===d?ya&&K():d&&(w(`worker: received unknown command ${d}`),w(c)))}catch(e){throw Ea(),e;}}self.onmessage=a}\nfunction E(){var a=y.buffer;f.HEAP8=B=new Int8Array(a);f.HEAP16=oa=new Int16Array(a);f.HEAPU8=na=new Uint8Array(a);f.HEAPU16=new Uint16Array(a);f.HEAP32=pa=new Int32Array(a);f.HEAPU32=qa=new Uint32Array(a);f.HEAPF32=ra=new Float32Array(a);f.HEAPF64=sa=new Float64Array(a);f.HEAP64=C=new BigInt64Array(a);f.HEAPU64=new BigUint64Array(a)}m||(y=new WebAssembly.Memory({initial:256,maximum:65536,shared:!0}),E());function Fa(){m?startWorker(f):L.$()}var M=0,N=null;\nfunction Ga(){M--;if(0==M&&N){var a=N;N=null;a()}}function O(a){a=\"Aborted(\"+a+\")\";w(a);z=!0;a=new WebAssembly.RuntimeError(a+\". Build with -sASSERTIONS for more info.\");ba(a);throw a;}var Ha;async function Ia(a){if(!x)try{var b=await ha(a);return new Uint8Array(b)}catch{}if(a==Ha&&x)a=new Uint8Array(x);else if(t)a=t(a);else throw\"both async and sync fetching of the wasm failed\";return a}\nasync function Ja(a,b){try{var c=await Ia(a);return await WebAssembly.instantiate(c,b)}catch(d){w(`failed to asynchronously prepare wasm: ${d}`),O(d)}}async function Ka(a){var b=Ha;if(!x&&\"function\"==typeof WebAssembly.instantiateStreaming&&!u(b)&&!l)try{var c=fetch(b,{credentials:\"same-origin\"});return await WebAssembly.instantiateStreaming(c,a)}catch(d){w(`wasm streaming compile failed: ${d}`),w(\"falling back to ArrayBuffer instantiation\")}return Ja(b,a)}\nfunction La(){Ma={j:Na,b:Oa,E:Pa,f:Qa,U:Ra,A:Sa,C:Ta,V:Ua,S:Va,L:Wa,R:Xa,n:Ya,B:Za,y:$a,T:ab,z:bb,_:cb,O:db,w:eb,F:fb,t:gb,i:hb,N:Ca,X:ib,I:jb,J:kb,K:lb,G:mb,H:nb,u:ob,q:pb,Z:qb,o:rb,k:sb,Y:tb,d:ub,W:vb,x:wb,c:xb,e:yb,h:zb,v:Ab,s:Bb,r:Cb,P:Db,Q:Eb,D:Fb,g:Gb,m:Hb,M:Ib,l:Jb,a:y,p:Kb};return{a:Ma}}\nvar Mb={802156:(a,b,c,d,e)=>{if(\"undefined\"==typeof f||!f.Sa)return 1;a=Lb(Number(a>>>0));a.startsWith(\"./\")&&(a=a.substring(2));a=f.Sa.get(a);if(!a)return 2;b=Number(b>>>0);c=Number(c>>>0);d=Number(d>>>0);if(b+c>a.byteLength)return 3;try{const g=a.subarray(b,b+c);switch(e){case 0:F().set(g,d>>>0);break;case 1:f.ib?f.ib(d,g):f.kb(d,g);break;default:return 4}return 0}catch{return 4}},802980:()=>\"undefined\"!==typeof wasmOffsetConverter};function Na(){return\"undefined\"!==typeof wasmOffsetConverter}\nclass Nb{name=\"ExitStatus\";constructor(a){this.message=`Program terminated with exit(${a})`;this.status=a}}\nvar Ob=a=>{a.terminate();a.onmessage=()=>{}},Pb=[],Sb=a=>{0==Q.length&&(Qb(),Rb(Q[0]));var b=Q.pop();if(!b)return 6;R.push(b);S[a.Qa]=b;b.Qa=a.Qa;var c={Ra:\"run\",bb:a.ab,Va:a.Va,Qa:a.Qa};l&&b.unref();b.postMessage(c,a.Xa);return 0},T=0,V=(a,b,...c)=>{for(var d=2*c.length,e=Tb(),g=Ub(8*d),h=g>>>3,p=0;p<c.length;p++){var v=c[p];\"bigint\"==typeof v?(C[h+2*p]=1n,C[h+2*p+1]=v):(C[h+2*p]=0n,I()[h+2*p+1>>>0]=v)}a=Vb(a,0,d,g,b);U(e);return a};\nfunction Kb(a){if(m)return V(0,1,a);A=a;if(!(0<T)){for(var b of R)Ob(b);for(b of Q)Ob(b);Q=[];R=[];S={};z=!0}q(a,new Nb(a))}function Wb(a){if(m)return V(1,0,a);Fb(a)}var Fb=a=>{A=a;if(m)throw Wb(a),\"unwind\";Kb(a)},Q=[],R=[],Xb=[],S={};function Yb(){for(var a=f.numThreads-1;a--;)Qb();Pb.unshift(()=>{M++;Zb(()=>Ga())})}var ac=a=>{var b=a.Qa;delete S[b];Q.push(a);R.splice(R.indexOf(a),1);a.Qa=0;$b(b)};function Ba(){Xb.forEach(a=>a())}\nvar Rb=a=>new Promise(b=>{a.onmessage=g=>{g=g.data;var h=g.Ra;if(g.Ta&&g.Ta!=J()){var p=S[g.Ta];p?p.postMessage(g,g.Xa):w(`Internal error! Worker sent a message \"${h}\" to target pthread ${g.Ta}, but that thread no longer exists!`)}else if(\"checkMailbox\"===h)K();else if(\"spawnThread\"===h)Sb(g);else if(\"cleanupThread\"===h)ac(S[g.cb]);else if(\"loaded\"===h)a.loaded=!0,l&&!a.Qa&&a.unref(),b(a);else if(\"alert\"===h)alert(`Thread ${g.eb}: ${g.text}`);else if(\"setimmediate\"===g.target)a.postMessage(g);else if(\"callHandler\"===\nh)f[g.Ya](...g.args);else h&&w(`worker sent an unknown command ${h}`)};a.onerror=g=>{w(`${\"worker sent an error!\"} ${g.filename}:${g.lineno}: ${g.message}`);throw g;};l&&(a.on(\"message\",g=>a.onmessage({data:g})),a.on(\"error\",g=>a.onerror(g)));var c=[],d=[],e;for(e of d)f.propertyIsEnumerable(e)&&c.push(e);a.postMessage({Ra:\"load\",Za:c,gb:y,hb:ma})});function Zb(a){m?a():Promise.all(Q.map(Rb)).then(a)}\nfunction Qb(){var a=new Worker(new URL(import.meta.url),{type:\"module\",workerData:\"em-pthread\",name:\"em-pthread\"});Q.push(a)}var za=a=>{E();var b=H()[a+52>>>2>>>0];a=H()[a+56>>>2>>>0];bc(b,b-a);U(b)},W=[],cc,Da=(a,b)=>{T=0;var c=W[a];c||(a>=W.length&&(W.length=a+1),W[a]=c=cc.get(a));a=c(b);0<T?A=a:dc(a)};class ec{constructor(a){this.Ua=a-24}}var fc=0,gc=0;\nfunction Oa(a,b,c){a>>>=0;var d=new ec(a);b>>>=0;c>>>=0;H()[d.Ua+16>>>2>>>0]=0;H()[d.Ua+4>>>2>>>0]=b;H()[d.Ua+8>>>2>>>0]=c;fc=a;gc++;throw fc;}function hc(a,b,c,d){return m?V(2,1,a,b,c,d):Pa(a,b,c,d)}function Pa(a,b,c,d){a>>>=0;b>>>=0;c>>>=0;d>>>=0;if(\"undefined\"==typeof SharedArrayBuffer)return 6;var e=[];if(m&&0===e.length)return hc(a,b,c,d);a={ab:c,Qa:a,Va:d,Xa:e};return m?(a.Ra=\"spawnThread\",postMessage(a,e),0):Sb(a)}\nvar ic=\"undefined\"!=typeof TextDecoder?new TextDecoder:void 0,jc=(a,b=0,c=NaN)=>{b>>>=0;var d=b+c;for(c=b;a[c]&&!(c>=d);)++c;if(16<c-b&&a.buffer&&ic)return ic.decode(a.buffer instanceof ArrayBuffer?a.subarray(b,c):a.slice(b,c));for(d=\"\";b<c;){var e=a[b++];if(e&128){var g=a[b++]&63;if(192==(e&224))d+=String.fromCharCode((e&31)<<6|g);else{var h=a[b++]&63;e=224==(e&240)?(e&15)<<12|g<<6|h:(e&7)<<18|g<<12|h<<6|a[b++]&63;65536>e?d+=String.fromCharCode(e):(e-=65536,d+=String.fromCharCode(55296|e>>10,56320|\ne&1023))}}else d+=String.fromCharCode(e)}return d},Lb=(a,b)=>(a>>>=0)?jc(F(),a,b):\"\";function Qa(a,b,c){return m?V(3,1,a,b,c):0}function Ra(a,b){if(m)return V(4,1,a,b)}\nvar X=(a,b,c)=>{var d=F();b>>>=0;if(0<c){var e=b;c=b+c-1;for(var g=0;g<a.length;++g){var h=a.charCodeAt(g);if(55296<=h&&57343>=h){var p=a.charCodeAt(++g);h=65536+((h&1023)<<10)|p&1023}if(127>=h){if(b>=c)break;d[b++>>>0]=h}else{if(2047>=h){if(b+1>=c)break;d[b++>>>0]=192|h>>6}else{if(65535>=h){if(b+2>=c)break;d[b++>>>0]=224|h>>12}else{if(b+3>=c)break;d[b++>>>0]=240|h>>18;d[b++>>>0]=128|h>>12&63}d[b++>>>0]=128|h>>6&63}d[b++>>>0]=128|h&63}}d[b>>>0]=0;a=b-e}else a=0;return a};\nfunction Sa(a,b){if(m)return V(5,1,a,b)}function Ta(a,b,c){if(m)return V(6,1,a,b,c)}function Ua(a,b,c){return m?V(7,1,a,b,c):0}function Va(a,b){if(m)return V(8,1,a,b)}function Wa(a,b,c){if(m)return V(9,1,a,b,c)}function Xa(a,b,c,d){if(m)return V(10,1,a,b,c,d)}function Ya(a,b,c,d){if(m)return V(11,1,a,b,c,d)}function Za(a,b,c,d){if(m)return V(12,1,a,b,c,d)}function $a(a){if(m)return V(13,1,a)}function ab(a,b){if(m)return V(14,1,a,b)}function bb(a,b,c){if(m)return V(15,1,a,b,c)}var cb=()=>O(\"\");\nfunction db(a){Aa(a>>>0,!k,1,!da,131072,!1);Ba()}var kc=a=>{if(!z)try{if(a(),!(0<T))try{m?dc(A):Fb(A)}catch(b){b instanceof Nb||\"unwind\"==b||q(1,b)}}catch(b){b instanceof Nb||\"unwind\"==b||q(1,b)}};function Ca(a){a>>>=0;\"function\"===typeof Atomics.fb&&(Atomics.fb(G(),a>>>2,a).value.then(K),a+=128,Atomics.store(G(),a>>>2,1))}var K=()=>{var a=J();a&&(Ca(a),kc(lc))};function eb(a,b){a>>>=0;a==b>>>0?setTimeout(K):m?postMessage({Ta:a,Ra:\"checkMailbox\"}):(a=S[a])&&a.postMessage({Ra:\"checkMailbox\"})}\nvar mc=[];function fb(a,b,c,d,e){b>>>=0;d/=2;mc.length=d;c=e>>>0>>>3;for(e=0;e<d;e++)mc[e]=C[c+2*e]?C[c+2*e+1]:I()[c+2*e+1>>>0];return(b?Mb[b]:nc[a])(...mc)}var gb=()=>{T=0};function hb(a){a>>>=0;m?postMessage({Ra:\"cleanupThread\",cb:a}):ac(S[a])}function ib(a){l&&S[a>>>0].ref()}\nfunction jb(a,b){a=-9007199254740992>a||9007199254740992<a?NaN:Number(a);b>>>=0;a=new Date(1E3*a);G()[b>>>2>>>0]=a.getUTCSeconds();G()[b+4>>>2>>>0]=a.getUTCMinutes();G()[b+8>>>2>>>0]=a.getUTCHours();G()[b+12>>>2>>>0]=a.getUTCDate();G()[b+16>>>2>>>0]=a.getUTCMonth();G()[b+20>>>2>>>0]=a.getUTCFullYear()-1900;G()[b+24>>>2>>>0]=a.getUTCDay();a=(a.getTime()-Date.UTC(a.getUTCFullYear(),0,1,0,0,0,0))/864E5|0;G()[b+28>>>2>>>0]=a}\nvar oc=a=>0===a%4&&(0!==a%100||0===a%400),pc=[0,31,60,91,121,152,182,213,244,274,305,335],qc=[0,31,59,90,120,151,181,212,243,273,304,334];\nfunction kb(a,b){a=-9007199254740992>a||9007199254740992<a?NaN:Number(a);b>>>=0;a=new Date(1E3*a);G()[b>>>2>>>0]=a.getSeconds();G()[b+4>>>2>>>0]=a.getMinutes();G()[b+8>>>2>>>0]=a.getHours();G()[b+12>>>2>>>0]=a.getDate();G()[b+16>>>2>>>0]=a.getMonth();G()[b+20>>>2>>>0]=a.getFullYear()-1900;G()[b+24>>>2>>>0]=a.getDay();var c=(oc(a.getFullYear())?pc:qc)[a.getMonth()]+a.getDate()-1|0;G()[b+28>>>2>>>0]=c;G()[b+36>>>2>>>0]=-(60*a.getTimezoneOffset());c=(new Date(a.getFullYear(),6,1)).getTimezoneOffset();\nvar d=(new Date(a.getFullYear(),0,1)).getTimezoneOffset();a=(c!=d&&a.getTimezoneOffset()==Math.min(d,c))|0;G()[b+32>>>2>>>0]=a}\nfunction lb(a){a>>>=0;var b=new Date(G()[a+20>>>2>>>0]+1900,G()[a+16>>>2>>>0],G()[a+12>>>2>>>0],G()[a+8>>>2>>>0],G()[a+4>>>2>>>0],G()[a>>>2>>>0],0),c=G()[a+32>>>2>>>0],d=b.getTimezoneOffset(),e=(new Date(b.getFullYear(),6,1)).getTimezoneOffset(),g=(new Date(b.getFullYear(),0,1)).getTimezoneOffset(),h=Math.min(g,e);0>c?G()[a+32>>>2>>>0]=Number(e!=g&&h==d):0<c!=(h==d)&&(e=Math.max(g,e),b.setTime(b.getTime()+6E4*((0<c?h:e)-d)));G()[a+24>>>2>>>0]=b.getDay();c=(oc(b.getFullYear())?pc:qc)[b.getMonth()]+\nb.getDate()-1|0;G()[a+28>>>2>>>0]=c;G()[a>>>2>>>0]=b.getSeconds();G()[a+4>>>2>>>0]=b.getMinutes();G()[a+8>>>2>>>0]=b.getHours();G()[a+12>>>2>>>0]=b.getDate();G()[a+16>>>2>>>0]=b.getMonth();G()[a+20>>>2>>>0]=b.getYear();a=b.getTime();return BigInt(isNaN(a)?-1:a/1E3)}function mb(a,b,c,d,e,g,h){return m?V(16,1,a,b,c,d,e,g,h):-52}function nb(a,b,c,d,e,g){if(m)return V(17,1,a,b,c,d,e,g)}var Y={},xb=()=>performance.timeOrigin+performance.now();\nfunction ob(a,b){if(m)return V(18,1,a,b);Y[a]&&(clearTimeout(Y[a].id),delete Y[a]);if(!b)return 0;var c=setTimeout(()=>{delete Y[a];kc(()=>rc(a,performance.timeOrigin+performance.now()))},b);Y[a]={id:c,mb:b};return 0}\nfunction pb(a,b,c,d){a>>>=0;b>>>=0;c>>>=0;d>>>=0;var e=(new Date).getFullYear(),g=(new Date(e,0,1)).getTimezoneOffset();e=(new Date(e,6,1)).getTimezoneOffset();var h=Math.max(g,e);H()[a>>>2>>>0]=60*h;G()[b>>>2>>>0]=Number(g!=e);b=p=>{var v=Math.abs(p);return`UTC${0<=p?\"-\":\"+\"}${String(Math.floor(v/60)).padStart(2,\"0\")}${String(v%60).padStart(2,\"0\")}`};a=b(g);b=b(e);e<g?(X(a,c,17),X(b,d,17)):(X(a,d,17),X(b,c,17))}var tb=()=>Date.now(),sc=1;\nfunction qb(a,b,c){if(!(0<=a&&3>=a))return 28;if(0===a)a=Date.now();else if(sc)a=performance.timeOrigin+performance.now();else return 52;C[c>>>0>>>3]=BigInt(Math.round(1E6*a));return 0}var tc=[];function rb(a,b,c){a>>>=0;b>>>=0;c>>>=0;tc.length=0;for(var d;d=F()[b++>>>0];){var e=105!=d;e&=112!=d;c+=e&&c%8?4:0;tc.push(112==d?H()[c>>>2>>>0]:106==d?C[c>>>3]:105==d?G()[c>>>2>>>0]:I()[c>>>3>>>0]);c+=e?8:4}return Mb[a](...tc)}var sb=()=>{};function ub(a,b){return w(Lb(a>>>0,b>>>0))}\nvar vb=()=>{T+=1;throw\"unwind\";};function wb(){return 4294901760}var yb=()=>l?require(\"os\").cpus().length:navigator.hardwareConcurrency;function zb(){O(\"Cannot use emscripten_pc_get_function without -sUSE_OFFSET_CONVERTER\");return 0}\nfunction Ab(a){a>>>=0;var b=F().length;if(a<=b||4294901760<a)return!1;for(var c=1;4>=c;c*=2){var d=b*(1+.2/c);d=Math.min(d,a+100663296);a:{d=(Math.min(4294901760,65536*Math.ceil(Math.max(a,d)/65536))-y.buffer.byteLength+65535)/65536|0;try{y.grow(d);E();var e=1;break a}catch(g){}e=void 0}if(e)return!0}return!1}var uc=()=>{O(\"Cannot use convertFrameToPC (needed by __builtin_return_address) without -sUSE_OFFSET_CONVERTER\");return 0},Z={},vc=a=>{a.forEach(b=>{var c=uc();c&&(Z[c]=b)})};\nfunction Bb(){var a=Error().stack.toString().split(\"\\n\");\"Error\"==a[0]&&a.shift();vc(a);Z.Wa=uc();Z.$a=a;return Z.Wa}function Cb(a,b,c){a>>>=0;b>>>=0;if(Z.Wa==a)var d=Z.$a;else d=Error().stack.toString().split(\"\\n\"),\"Error\"==d[0]&&d.shift(),vc(d);for(var e=3;d[e]&&uc()!=a;)++e;for(a=0;a<c&&d[a+e];++a)G()[b+4*a>>>2>>>0]=uc();return a}\nvar wc={},yc=()=>{if(!xc){var a={USER:\"web_user\",LOGNAME:\"web_user\",PATH:\"/\",PWD:\"/\",HOME:\"/home/web_user\",LANG:(\"object\"==typeof navigator&&navigator.languages&&navigator.languages[0]||\"C\").replace(\"-\",\"_\")+\".UTF-8\",_:fa||\"./this.program\"},b;for(b in wc)void 0===wc[b]?delete a[b]:a[b]=wc[b];var c=[];for(b in a)c.push(`${b}=${a[b]}`);xc=c}return xc},xc;\nfunction Db(a,b){if(m)return V(19,1,a,b);a>>>=0;b>>>=0;var c=0;yc().forEach((d,e)=>{var g=b+c;e=H()[a+4*e>>>2>>>0]=g;for(g=0;g<d.length;++g)D()[e++>>>0]=d.charCodeAt(g);D()[e>>>0]=0;c+=d.length+1});return 0}function Eb(a,b){if(m)return V(20,1,a,b);a>>>=0;b>>>=0;var c=yc();H()[a>>>2>>>0]=c.length;var d=0;c.forEach(e=>d+=e.length+1);H()[b>>>2>>>0]=d;return 0}function Gb(a){return m?V(21,1,a):52}function Hb(a,b,c,d){return m?V(22,1,a,b,c,d):52}function Ib(a,b,c,d){return m?V(23,1,a,b,c,d):70}\nvar zc=[null,[],[]];function Jb(a,b,c,d){if(m)return V(24,1,a,b,c,d);b>>>=0;c>>>=0;d>>>=0;for(var e=0,g=0;g<c;g++){var h=H()[b>>>2>>>0],p=H()[b+4>>>2>>>0];b+=8;for(var v=0;v<p;v++){var P=F()[h+v>>>0],ua=zc[a];0===P||10===P?((1===a?la:w)(jc(ua)),ua.length=0):ua.push(P)}e+=p}H()[d>>>2>>>0]=e;return 0}m||Yb();var nc=[Kb,Wb,hc,Qa,Ra,Sa,Ta,Ua,Va,Wa,Xa,Ya,Za,$a,ab,bb,mb,nb,ob,Db,Eb,Gb,Hb,Ib,Jb],Ma,L;\n(async function(){function a(d,e){L=d.exports;L=Ac();Xb.push(L.Da);cc=L.Ea;ma=e;Ga();return L}M++;var b=La();if(f.instantiateWasm)return new Promise(d=>{f.instantiateWasm(b,(e,g)=>{a(e,g);d(e.exports)})});if(m)return new Promise(d=>{wa=e=>{var g=new WebAssembly.Instance(e,La());d(a(g,e))}});Ha??=f.locateFile?f.locateFile?f.locateFile(\"ort-wasm-simd-threaded.wasm\",r):r+\"ort-wasm-simd-threaded.wasm\":(new URL(\"ort-wasm-simd-threaded.wasm\",import.meta.url)).href;try{var c=await Ka(b);return a(c.instance,\nc.module)}catch(d){return ba(d),Promise.reject(d)}})();f._OrtInit=(a,b)=>(f._OrtInit=L.aa)(a,b);f._OrtGetLastError=(a,b)=>(f._OrtGetLastError=L.ba)(a,b);f._OrtCreateSessionOptions=(a,b,c,d,e,g,h,p,v,P)=>(f._OrtCreateSessionOptions=L.ca)(a,b,c,d,e,g,h,p,v,P);f._OrtAppendExecutionProvider=(a,b,c,d,e)=>(f._OrtAppendExecutionProvider=L.da)(a,b,c,d,e);f._OrtAddFreeDimensionOverride=(a,b,c)=>(f._OrtAddFreeDimensionOverride=L.ea)(a,b,c);\nf._OrtAddSessionConfigEntry=(a,b,c)=>(f._OrtAddSessionConfigEntry=L.fa)(a,b,c);f._OrtReleaseSessionOptions=a=>(f._OrtReleaseSessionOptions=L.ga)(a);f._OrtCreateSession=(a,b,c)=>(f._OrtCreateSession=L.ha)(a,b,c);f._OrtReleaseSession=a=>(f._OrtReleaseSession=L.ia)(a);f._OrtGetInputOutputCount=(a,b,c)=>(f._OrtGetInputOutputCount=L.ja)(a,b,c);f._OrtGetInputOutputMetadata=(a,b,c,d)=>(f._OrtGetInputOutputMetadata=L.ka)(a,b,c,d);f._OrtFree=a=>(f._OrtFree=L.la)(a);\nf._OrtCreateTensor=(a,b,c,d,e,g)=>(f._OrtCreateTensor=L.ma)(a,b,c,d,e,g);f._OrtGetTensorData=(a,b,c,d,e)=>(f._OrtGetTensorData=L.na)(a,b,c,d,e);f._OrtReleaseTensor=a=>(f._OrtReleaseTensor=L.oa)(a);f._OrtCreateRunOptions=(a,b,c,d)=>(f._OrtCreateRunOptions=L.pa)(a,b,c,d);f._OrtAddRunConfigEntry=(a,b,c)=>(f._OrtAddRunConfigEntry=L.qa)(a,b,c);f._OrtReleaseRunOptions=a=>(f._OrtReleaseRunOptions=L.ra)(a);f._OrtCreateBinding=a=>(f._OrtCreateBinding=L.sa)(a);\nf._OrtBindInput=(a,b,c)=>(f._OrtBindInput=L.ta)(a,b,c);f._OrtBindOutput=(a,b,c,d)=>(f._OrtBindOutput=L.ua)(a,b,c,d);f._OrtClearBoundOutputs=a=>(f._OrtClearBoundOutputs=L.va)(a);f._OrtReleaseBinding=a=>(f._OrtReleaseBinding=L.wa)(a);f._OrtRunWithBinding=(a,b,c,d,e)=>(f._OrtRunWithBinding=L.xa)(a,b,c,d,e);f._OrtRun=(a,b,c,d,e,g,h,p)=>(f._OrtRun=L.ya)(a,b,c,d,e,g,h,p);f._OrtEndProfiling=a=>(f._OrtEndProfiling=L.za)(a);var J=()=>(J=L.Aa)();f._free=a=>(f._free=L.Ba)(a);f._malloc=a=>(f._malloc=L.Ca)(a);\nvar Aa=(a,b,c,d,e,g)=>(Aa=L.Fa)(a,b,c,d,e,g),Ea=()=>(Ea=L.Ga)(),Vb=(a,b,c,d,e)=>(Vb=L.Ha)(a,b,c,d,e),$b=a=>($b=L.Ia)(a),dc=a=>(dc=L.Ja)(a),rc=(a,b)=>(rc=L.Ka)(a,b),lc=()=>(lc=L.La)(),bc=(a,b)=>(bc=L.Ma)(a,b),U=a=>(U=L.Na)(a),Ub=a=>(Ub=L.Oa)(a),Tb=()=>(Tb=L.Pa)();function Ac(){var a=L;a=Object.assign({},a);var b=d=>()=>d()>>>0,c=d=>e=>d(e)>>>0;a.Aa=b(a.Aa);a.Ca=c(a.Ca);a.Oa=c(a.Oa);a.Pa=b(a.Pa);a.__cxa_get_exception_ptr=c(a.__cxa_get_exception_ptr);return a}f.stackSave=()=>Tb();f.stackRestore=a=>U(a);\nf.stackAlloc=a=>Ub(a);f.setValue=function(a,b,c=\"i8\"){c.endsWith(\"*\")&&(c=\"*\");switch(c){case \"i1\":D()[a>>>0]=b;break;case \"i8\":D()[a>>>0]=b;break;case \"i16\":ta()[a>>>1>>>0]=b;break;case \"i32\":G()[a>>>2>>>0]=b;break;case \"i64\":C[a>>>3]=BigInt(b);break;case \"float\":va()[a>>>2>>>0]=b;break;case \"double\":I()[a>>>3>>>0]=b;break;case \"*\":H()[a>>>2>>>0]=b;break;default:O(`invalid type for setValue: ${c}`)}};\nf.getValue=function(a,b=\"i8\"){b.endsWith(\"*\")&&(b=\"*\");switch(b){case \"i1\":return D()[a>>>0];case \"i8\":return D()[a>>>0];case \"i16\":return ta()[a>>>1>>>0];case \"i32\":return G()[a>>>2>>>0];case \"i64\":return C[a>>>3];case \"float\":return va()[a>>>2>>>0];case \"double\":return I()[a>>>3>>>0];case \"*\":return H()[a>>>2>>>0];default:O(`invalid type for getValue: ${b}`)}};f.UTF8ToString=Lb;f.stringToUTF8=X;\nf.lengthBytesUTF8=a=>{for(var b=0,c=0;c<a.length;++c){var d=a.charCodeAt(c);127>=d?b++:2047>=d?b+=2:55296<=d&&57343>=d?(b+=4,++c):b+=3}return b};function Bc(){if(0<M)N=Bc;else if(m)aa(f),Fa();else{for(;0<Pb.length;)Pb.shift()(f);0<M?N=Bc:(f.calledRun=!0,z||(Fa(),aa(f)))}}Bc();f.PTR_SIZE=4;moduleRtn=ca;\n\n\n  return moduleRtn;\n}\n);\n})();\nexport default ortWasmThreaded;\nvar isPthread = globalThis.self?.name?.startsWith('em-pthread');\nvar isNode = typeof globalThis.process?.versions?.node == 'string';\nif (isNode) isPthread = (await import('worker_threads')).workerData === 'em-pthread';\n\n// When running as a pthread, construct a new instance on startup\nisPthread && ortWasmThreaded();\n";
+// Runs in a dedicated classic worker with ort.wasm.min.js and the Emscripten
+// loader text already bundled. No fetch, CDN or cross-origin isolation needed.
+;(() => {
+ 'use strict'
+ let session, detector, width, height
+ function restoreModel(model,packing){
+  const bytes=new Uint8Array(model)
+  if(!packing)return bytes
+  // Only finite FP16 values are packed. Rebuild the original ONNX layout
+  // with rounded FP32 weights. All graph operations still run in FP32.
+  const half=new Float32Array(65536)
+  for(let i=0;i<half.length;i++){
+   const e=(i>>10)&31,f=(i&1023)/1024
+   half[i]=(i&32768?-1:1)*(e?(1+f)*2**(e-15):f*2**-14)
+  }
+  const raw=new Uint8Array(packing.size),target=new DataView(raw.buffer)
+  let src=0,dst=0
+  for(const [gap,n] of packing.spans){
+   raw.set(bytes.subarray(src,src+gap),dst)
+   src+=gap;dst+=gap
+   for(let i=0;i<n;i++){
+    target.setFloat32(dst,half[bytes[src]|(bytes[src+1]<<8)],true)
+    src+=2;dst+=4
+   }
+  }
+  if(dst+bytes.length-src!==raw.length)throw Error('Corrupt local model data')
+  raw.set(bytes.subarray(src),dst)
+  return raw
+ }
+ async function initialize({wasm,model}){
+  if(session)throw Error('Pose model already loaded')
+  if(!self.ortModuleSource||!wasm?.byteLength||!model?.byteLength)throw Error('Missing local pose components')
+  // Emscripten resolves a relative URL against import.meta.url even when
+  // wasmBinary was supplied. A blob URL cannot serve as that URL's base.
+  const moduleURL=source=>URL.createObjectURL(new Blob([source],{type:'text/javascript'}))
+  const factory=moduleURL(self.ortModuleSource)
+  const loader=moduleURL('import create from '+JSON.stringify(factory)+'; export default options=>create({...options,locateFile:name=>name})')
+  ort.env.wasm.numThreads=1
+  ort.env.wasm.proxy=false
+  // The exported model contains three unused initializers. ORT logs those
+  // startup warnings to stderr. Keep errors and fatal diagnostics enabled.
+  ort.env.logLevel='error'
+  ort.env.wasm.wasmPaths={mjs:loader}
+  ort.env.wasm.wasmBinary=new Uint8Array(wasm)
+  try{
+   session=await ort.InferenceSession.create(restoreModel(model,self.posePacking),{executionProviders:['wasm'],logSeverityLevel:3})
+  }finally{
+   URL.revokeObjectURL(loader)
+   URL.revokeObjectURL(factory)
+   ort.env.wasm.wasmBinary=undefined
+  }
+  const meta=session.inputMetadata[0]
+  if(!meta?.isTensor||meta.type!=='float32'||meta.shape.length!==4||meta.shape[1]!==3)
+   throw Error('Unexpected pose model input format')
+  height=meta.shape[2];width=meta.shape[3]
+  if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0)
+   throw Error('Unrecognized model input dimensions')
+  self.postMessage({type:'ready',width,height})
+ }
+ function peak(tensor,row){
+  const data=tensor.data,n=tensor.dims[2],start=row*n
+  let index=0
+  for(let i=1;i<n;i++)if(data[start+i]>data[start+index])index=i
+  return [index,data[start+index]]
+ }
+ // SimCC bins are in model-input coordinates, before undoing the crop.
+ function decode(outputs){
+  const [x,y]=Object.values(outputs).sort((a,b)=>a.dims[2]-b.dims[2])
+  const sx=outputs.simcc_x||(width<height?x:y)
+  const sy=outputs.simcc_y||(width<height?y:x)
+  if(![sx,sy].every(t=>t?.dims.length===3&&t.dims[0]===1&&t.dims[2]>0)||
+     sx.dims[1]!==sy.dims[1]||sx.dims[2]*height!==sy.dims[2]*width)
+   throw Error('Could not read the SimCC joint predictions.')
+  return Array.from({length:sx.dims[1]},(_,i)=>{
+   const [u,a]=peak(sx,i),[v,b]=peak(sy,i)
+   if(!Number.isFinite(a)||!Number.isFinite(b))throw Error('Invalid model output')
+   return [u*width/sx.dims[2],v*height/sy.dims[2],Math.min(a,b)]
+  })
+ }
+ async function run({id,input}){
+  if(!session||!(input instanceof Float32Array)||input.length!==3*width*height)
+   throw Error('Check the pose model and input image dimensions.')
+  const tensor=new ort.Tensor('float32',input,[1,3,height,width])
+  let outputs
+  try{
+   outputs=await session.run({[session.inputNames[0]]:tensor})
+   self.postMessage({type:'result',id,points:decode(outputs)})
+  }finally{
+   tensor.dispose()
+   if(outputs)for(const value of Object.values(outputs))value.dispose()
+  }
+ }
+ // The HumanArt export already decodes YOLOX anchors and runs per-class NMS.
+ // Keep the pose session alive even if the optional detector cannot run.
+ async function detect({id,input,model}){
+  if(!session||!(input instanceof Float32Array)||input.length!==3*416*416)
+   throw Error('Unexpected input dimensions for multi-person detection')
+  if(!detector){
+   if(!model?.byteLength)throw Error('Missing local multi-person detector')
+   detector=await ort.InferenceSession.create(new Uint8Array(model),{executionProviders:['wasm'],logSeverityLevel:3})
+  }
+  const tensor=new ort.Tensor('float32',input,[1,3,416,416])
+  let outputs
+  try{
+   outputs=await detector.run({[detector.inputNames[0]]:tensor})
+   const {dets,labels}=outputs
+   if(dets?.dims[2]!==5||labels?.data.length!==dets.dims[1])throw Error('Could not read the detection results.')
+   const boxes=[]
+   for(let i=0;i<labels.data.length;i++){
+    if(Number(labels.data[i])!==0)continue
+    boxes.push(Array.from(dets.data.subarray(5*i,5*i+5)))
+   }
+   self.postMessage({type:'people',id,boxes})
+  }finally{
+   tensor.dispose()
+   if(outputs)for(const value of Object.values(outputs))value.dispose()
+  }
+ }
+ // Serialize even when multiple crop requests arrive in the same frame.
+ let pending=Promise.resolve()
+ self.onmessage=({data})=>{
+  pending=pending.then(()=>{
+   if(data.type==='init')return initialize(data)
+   if(data.type==='detect')return detect(data)
+   return run(data)
+  }).catch(err=>self.postMessage({type:data.type==='detect'?'people-error':'error',id:data.id,message:err.message||String(err)}))
+ }
+})()
+</script>
+<script src="./pose/studio.js"></script>
+</body></html>
