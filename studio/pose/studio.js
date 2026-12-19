@@ -5,39 +5,71 @@ window.visionResults={}
 // No model decoding or worker creation until the first request.
 window.createPoseWorker=async function(progress=()=>{}){
  const text=key=>document.getElementById('ort-'+key).textContent
- // All requests are same-origin GETs for fixed model resources. Images never enter this loader.
+ // Only static model chunks are requested. No drawing is uploaded.
  const manifest={"model": [["pose/model-0-a9a79fb5b87f.bin", 7500000, "a9a79fb5b87fecc9efda9351f3e0d5d45618fdde2d8ff63c04706862d1d8a955"], ["pose/model-1-ab93ae9fd54c.bin", 7500000, "ab93ae9fd54cab20e4aafa38855fef12a8081a65d845d338a443478fee0926f1"], ["pose/model-2-dc202b6a81fe.bin", 7500000, "dc202b6a81fe926d2ccda43e065af85a60a667f21db46ea9c492a06605b964f0"], ["pose/model-3-1ae433d7935c.bin", 7500000, "1ae433d7935c29f053913e2a7fa0fd9ba1ec0d1f3c073062464331a2eeaa2a27"], ["pose/model-4-7aa4c156cc16.bin", 7500000, "7aa4c156cc166c3ec9284bdd5534df66ef3280e6a004bbdccbab0d23e60ab2a6"], ["pose/model-5-89ff9503862b.bin", 7500000, "89ff9503862b1ff45f12212b96fa52a85262a0f51e40e0e2b64941839c1f10cd"], ["pose/model-6-5f26d53eae9f.bin", 7500000, "5f26d53eae9f3a1a741818d41a464ada3f8dd9265371139a7d4485919cd78a51"], ["pose/model-7-c059fb3795a1.bin", 7500000, "c059fb3795a1b03ff3cc064b009a954fa55fd82704f9efa4b8942c6402e8952d"], ["pose/model-8-4622b174efea.bin", 4524440, "4622b174efea3895297c7d5b523097907a94723ef07394a5345cc4b1606a165a"]], "wasm": [["pose/wasm-0-b95c55b544a3.bin", 7500000, "b95c55b544a38ee37c7d08e44eb30cd3f29e5f38fb3f060a74f101f90101d01f"], ["pose/wasm-1-ffca912a6167.bin", 3710254, "ffca912a61670765bb962acad5ed2f5bf1f3057650e235d6ad4ef6d294695955"]], "detector": [["pose/detector-0-1450966de249.bin", 3722395, "1450966de24902b18aada1a78913d7efd8fc8dcd51bd4d0d5591476bd4a38821"]]}
  const parts=Object.values(manifest).flat()
  const total=parts.reduce((sum,[,size])=>sum+size,0)
  const controller=new AbortController()
- const timeout=setTimeout(()=>controller.abort(),150000)
- let loaded=0
- const report=()=>progress('Loading pose models · '+Math.round(loaded/1e6)+' of '+Math.round(total/1e6)+' MB')
- async function load(files) {
+ let loaded=0,last=-1,stallTimer
+ const cancel=document.createElement('button')
+ cancel.id='useManual'
+ cancel.textContent='Fit manually'
+ cancel.style.cssText='color:#ba2321;background:#fff2f0;padding:8px 10px;white-space:nowrap;flex:none;font-weight:600;border-radius:7px'
+ cancel.onclick=()=>controller.abort()
+ const offer=setTimeout(()=>document.querySelector('#progress')?.append(cancel),5500)
+ function report(){
+  const units=Math.floor(1000*loaded/total)
+  if(units===last)return
+  last=units
+  progress('Loading pose models · '+(100*loaded/total).toFixed(1)+'%')
+  // A slow connection can keep making progress beyond a fixed total deadline.
+  clearTimeout(stallTimer)
+  stallTimer=setTimeout(()=>controller.abort(),120000)
+ }
+ const tasks=[]
+ function plan(files){
   const bytes=new Uint8Array(files.reduce((sum,[,size])=>sum+size,0))
-  let offset=0
+  let pos=0
   for(const [path,size,digest] of files){
-   const response=await fetch(path,{mode:'same-origin',signal:controller.signal})
-   if(!response.ok)throw Error('Could not download the pose models.')
-   const part=await response.arrayBuffer()
-   if(part.byteLength!==size)throw Error('Incomplete pose model.')
-   if(globalThis.crypto?.subtle){
-    const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',part))
-    if(Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==digest)throw Error('Unexpected pose model data.')
-   }
-   bytes.set(new Uint8Array(part),offset)
-   offset+=size
-   loaded+=size
-   report()
+   const offset=pos
+   pos+=size
+   tasks.push(async()=>{
+    const response=await fetch(path,{mode:'same-origin',signal:controller.signal})
+    if(!response.ok||!response.body)throw Error('Could not download the pose models.')
+    const reader=response.body.getReader()
+    let count=0
+    while(true){
+     const {done,value}=await reader.read()
+     if(done)break
+     if(count+value.length>size)throw Error('Unexpected pose model size.')
+     bytes.set(value,offset+count)
+     count+=value.length
+     loaded+=value.length
+     report()
+    }
+    if(count!==size)throw Error('Incomplete pose model.')
+    if(globalThis.crypto?.subtle){
+     const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes.subarray(offset,offset+size)))
+     if(Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==digest)throw Error('Unexpected pose model data.')
+    }
+   })
   }
   return bytes.buffer
  }
  report()
  let model,wasm,detector
  try{
-  ;[model,wasm,detector]=await Promise.all([load(manifest.model),load(manifest.wasm),load(manifest.detector)])
+  detector=plan(manifest.detector)
+  wasm=plan(manifest.wasm)
+  model=plan(manifest.model)
+  await Promise.all(Array.from({length:5},async()=>{
+   while(tasks.length&&!controller.signal.aborted)await tasks.shift()()
+  }))
+  if(controller.signal.aborted)throw Error('Manual fit selected.')
  }finally{
-  clearTimeout(timeout)
+  clearTimeout(offer)
+  clearTimeout(stallTimer)
+  cancel.remove()
   controller.abort()
  }
  progress('Starting the pose model')
@@ -4383,7 +4415,7 @@ function studyTour(){
   return joint()?!!el.closest?.('#pins [data-point]'):target.contains(el)
  }
  function guard(e){
-  if(!active()&&!studyImporting)return
+  if(!active()&&(!studyImporting||e.target.id==='useManual'))return
   if(!allowed(e.target)||e.altKey||e.shiftKey||e.button!==0||e.type==='drop'||e.type==='wheel')stop(e)
  }
  for(const kind of ['pointerdown','click','dblclick','contextmenu','drop','wheel']){
