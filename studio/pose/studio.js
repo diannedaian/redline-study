@@ -2,94 +2,206 @@ window.artworks={"0": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy5
 ;
 window.visionResults={}
 ;
+// Fetch only the fixed, content-addressed assets. Drawings never enter this cache.
+;(()=>{
+ const manifest={"model": [["pose/model-0-a9a79fb5b87f.bin", 7500000, "a9a79fb5b87fecc9efda9351f3e0d5d45618fdde2d8ff63c04706862d1d8a955"], ["pose/model-1-ab93ae9fd54c.bin", 7500000, "ab93ae9fd54cab20e4aafa38855fef12a8081a65d845d338a443478fee0926f1"], ["pose/model-2-dc202b6a81fe.bin", 7500000, "dc202b6a81fe926d2ccda43e065af85a60a667f21db46ea9c492a06605b964f0"], ["pose/model-3-1ae433d7935c.bin", 7500000, "1ae433d7935c29f053913e2a7fa0fd9ba1ec0d1f3c073062464331a2eeaa2a27"], ["pose/model-4-7aa4c156cc16.bin", 7500000, "7aa4c156cc166c3ec9284bdd5534df66ef3280e6a004bbdccbab0d23e60ab2a6"], ["pose/model-5-89ff9503862b.bin", 7500000, "89ff9503862b1ff45f12212b96fa52a85262a0f51e40e0e2b64941839c1f10cd"], ["pose/model-6-5f26d53eae9f.bin", 7500000, "5f26d53eae9f3a1a741818d41a464ada3f8dd9265371139a7d4485919cd78a51"], ["pose/model-7-c059fb3795a1.bin", 7500000, "c059fb3795a1b03ff3cc064b009a954fa55fd82704f9efa4b8942c6402e8952d"], ["pose/model-8-4622b174efea.bin", 4524440, "4622b174efea3895297c7d5b523097907a94723ef07394a5345cc4b1606a165a"]], "wasm": [["pose/wasm-0-b95c55b544a3.bin", 7500000, "b95c55b544a38ee37c7d08e44eb30cd3f29e5f38fb3f060a74f101f90101d01f"], ["pose/wasm-1-ffca912a6167.bin", 3710254, "ffca912a61670765bb962acad5ed2f5bf1f3057650e235d6ad4ef6d294695955"]], "detector": [["pose/detector-0-1450966de249.bin", 3722395, "1450966de24902b18aada1a78913d7efd8fc8dcd51bd4d0d5591476bd4a38821"]]}
+ const total=Object.values(manifest).flat().reduce((sum,[,size])=>sum+size,0)
+ const github=location.origin==='https://diannedaian.github.io'
+ const local=new URL('.',location.href).href
+ const mirror='https://redline-study-responses.dcao2028.chatgpt.site'
+ // The static file host doesn't provide cross-origin headers. Its isolated
+ // frame streams public bytes on a dedicated port, never editor content.
+ function openMirror(){
+  const frame=document.createElement('iframe')
+  frame.hidden=true
+  frame.title='Automatic fitting files'
+  frame.referrerPolicy='no-referrer'
+  frame.src=mirror+'/pose-files'
+  const ready=new Promise(resolve=>frame.onload=resolve)
+  document.body.append(frame)
+  return {
+   close:()=>frame.remove(),
+   read:(path,offset,retry,signal)=>new Promise((resolve,reject)=>{
+    const {port1,port2}=new MessageChannel()
+    let writer,ended=false
+    const finish=error=>{
+     if(ended)return
+     ended=true
+     signal.removeEventListener('abort',cancel)
+     if(error){
+      if(writer)writer.error(error)
+      else reject(error)
+     }else writer.close()
+     port1.close()
+    }
+    const cancel=()=>{port1.postMessage('stop');finish(Error('Download interrupted.'))}
+    signal.addEventListener('abort',cancel,{once:true})
+    port1.onmessage=({data})=>{
+     if(data.error)return finish(Error('Mirror unavailable.'))
+     if(data.status){
+      const stream=new ReadableStream({start(c){writer=c}})
+      resolve(new Response(stream,{status:data.status,headers:data.range?{'Content-Range':data.range}:{}}))
+     }else if(data.done)finish()
+     else writer.enqueue(data.chunk)
+    }
+    ready.then(()=>{
+     if(!ended)frame.contentWindow.postMessage({path,offset,retry},mirror,[port2])
+    })
+   })
+  }
+ }
+ const verified=async(data,digest)=>{
+  if(!globalThis.crypto?.subtle)return !github
+  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',data))
+  return Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')===digest
+ }
+ async function download(state){
+  const signal=state.controller.signal
+  let cache,relay,loaded=0,previous=-1,preferMirror=github
+  try{if(globalThis.crypto?.subtle)cache=await caches.open('redline-study-pose-v1')}catch{}
+  function report(delta){
+   loaded+=delta
+   const units=Math.floor(1000*loaded/total)
+   if(units===previous||signal.aborted)return
+   previous=units
+   state.label='Loading auto-fit · '+(units/10).toFixed(1)+'%'
+   state.report?.(state.label)
+  }
+  async function getPart([path,size,digest],target){
+   const key=local+path
+   if(cache)try{
+    const hit=await cache.match(key)
+    if(hit){
+     const data=await hit.arrayBuffer()
+     if(data.byteLength===size&&await verified(data,digest)){
+      target.set(new Uint8Array(data))
+      report(size)
+      return
+     }
+     await cache.delete(key)
+    }
+   }catch{}
+   let count=0,viaMirror=preferMirror
+   for(let attempt=0;attempt<4;attempt++){
+    if(signal.aborted)throw Error('Fit cancelled.')
+    const request=new AbortController()
+    const stop=()=>request.abort()
+    signal.addEventListener('abort',stop,{once:true})
+    let deadline,slow
+    function watch(){
+     clearTimeout(deadline)
+     deadline=setTimeout(stop,viaMirror?12000:25000)
+    }
+    try{
+     watch()
+     // A few bytes every second can evade the inactivity deadline.
+     // Try a different route once, then preserve progress on slow links.
+     if(github&&attempt===0)slow=setTimeout(()=>{if(count<256*1024)stop()},16000)
+     const headers=count?{Range:'bytes='+count+'-'}:{}
+     const response=viaMirror?
+      await (relay??=openMirror()).read(path,count,attempt>0,request.signal):
+      await fetch(key,{
+      headers,credentials:'omit',referrerPolicy:'no-referrer',signal:request.signal,
+      cache:attempt?'no-store':'force-cache'
+     })
+     if(!response.ok||!response.body)throw Error('Could not download the pose model.')
+     if(response.status===206){
+      if(response.headers.get('Content-Range')!=='bytes '+count+'-'+(size-1)+'/'+size)throw Error('Unexpected model range.')
+     }else if(count){
+      // Some caches ignore Range. Start this part again without double-counting.
+      report(-count)
+      count=0
+     }
+     const reader=response.body.getReader()
+     for(;;){
+      const {done,value}=await reader.read()
+      if(done)break
+      if(count+value.length>size)throw Error('Unexpected model size.')
+      target.set(value,count)
+      count+=value.length
+      report(value.length)
+      watch()
+     }
+     clearTimeout(deadline)
+     clearTimeout(slow)
+     if(count!==size)throw Error('Incomplete pose model.')
+     if(!await verified(target,digest))throw Error('Unexpected model data.')
+     if(cache)try{await cache.put(key,new Response(target))}catch{}
+     return
+    }catch(error){
+     if(signal.aborted||attempt===3)throw error
+     if(count===size){report(-count);count=0}
+     if(preferMirror===viaMirror)preferMirror=github&&!viaMirror
+     viaMirror=github&&!viaMirror
+    }finally{
+     clearTimeout(deadline)
+     clearTimeout(slow)
+     stop()
+     signal.removeEventListener('abort',stop)
+    }
+   }
+  }
+  const tasks=[]
+  const buffers={}
+  for(const name of ['detector','wasm','model']){
+   const files=manifest[name]
+   const bytes=new Uint8Array(files.reduce((sum,[,size])=>sum+size,0))
+   buffers[name]=bytes.buffer
+   let pos=0
+   for(const part of files){
+    const target=bytes.subarray(pos,pos+part[1])
+    tasks.push(()=>getPart(part,target))
+    pos+=part[1]
+   }
+  }
+  report(0)
+  try{
+   await Promise.all(Array.from({length:5},async()=>{
+    while(tasks.length&&!signal.aborted)await tasks.shift()()
+   }))
+   if(signal.aborted)throw Error('Fit cancelled.')
+   return buffers
+  }finally{relay?.close()}
+ }
+ let pending
+ function start(){
+  if(pending)return pending
+  const state={controller:new AbortController(),label:'Checking auto-fit files…'}
+  pending=state
+  state.result=download(state)
+  state.result.catch(()=>{
+   state.controller.abort()
+   if(pending===state)pending=null
+  })
+  return state
+ }
+ window.prepareStudyPose=()=>{start()}
+ window.takeStudyPose=async progress=>{
+  const state=start()
+  state.report=progress
+  progress(state.label)
+  const cancel=document.createElement('button')
+  cancel.id='useManual'
+  cancel.textContent='Fit manually'
+  cancel.style.cssText='color:#ba2321;background:#fff2f0;padding:8px 10px;white-space:nowrap;flex:none;font-weight:600;border-radius:7px'
+  cancel.onclick=()=>state.controller.abort()
+  const offer=setTimeout(()=>document.querySelector('#progress')?.append(cancel),5500)
+  try{
+   return await state.result
+  }finally{
+   if(pending===state)pending=null
+   clearTimeout(offer)
+   cancel.remove()
+  }
+ }
+})()
+
+;
 // No model decoding or worker creation until the first request.
 window.createPoseWorker=async function(progress=()=>{}){
  const text=key=>document.getElementById('ort-'+key).textContent
- // Only static model chunks are requested. No drawing is uploaded.
- const manifest={"model": [["pose/model-0-a9a79fb5b87f.bin", 7500000, "a9a79fb5b87fecc9efda9351f3e0d5d45618fdde2d8ff63c04706862d1d8a955"], ["pose/model-1-ab93ae9fd54c.bin", 7500000, "ab93ae9fd54cab20e4aafa38855fef12a8081a65d845d338a443478fee0926f1"], ["pose/model-2-dc202b6a81fe.bin", 7500000, "dc202b6a81fe926d2ccda43e065af85a60a667f21db46ea9c492a06605b964f0"], ["pose/model-3-1ae433d7935c.bin", 7500000, "1ae433d7935c29f053913e2a7fa0fd9ba1ec0d1f3c073062464331a2eeaa2a27"], ["pose/model-4-7aa4c156cc16.bin", 7500000, "7aa4c156cc166c3ec9284bdd5534df66ef3280e6a004bbdccbab0d23e60ab2a6"], ["pose/model-5-89ff9503862b.bin", 7500000, "89ff9503862b1ff45f12212b96fa52a85262a0f51e40e0e2b64941839c1f10cd"], ["pose/model-6-5f26d53eae9f.bin", 7500000, "5f26d53eae9f3a1a741818d41a464ada3f8dd9265371139a7d4485919cd78a51"], ["pose/model-7-c059fb3795a1.bin", 7500000, "c059fb3795a1b03ff3cc064b009a954fa55fd82704f9efa4b8942c6402e8952d"], ["pose/model-8-4622b174efea.bin", 4524440, "4622b174efea3895297c7d5b523097907a94723ef07394a5345cc4b1606a165a"]], "wasm": [["pose/wasm-0-b95c55b544a3.bin", 7500000, "b95c55b544a38ee37c7d08e44eb30cd3f29e5f38fb3f060a74f101f90101d01f"], ["pose/wasm-1-ffca912a6167.bin", 3710254, "ffca912a61670765bb962acad5ed2f5bf1f3057650e235d6ad4ef6d294695955"]], "detector": [["pose/detector-0-1450966de249.bin", 3722395, "1450966de24902b18aada1a78913d7efd8fc8dcd51bd4d0d5591476bd4a38821"]]}
- const parts=Object.values(manifest).flat()
- const total=parts.reduce((sum,[,size])=>sum+size,0)
- const controller=new AbortController()
- let loaded=0,last=-1,stallTimer
- const cancel=document.createElement('button')
- cancel.id='useManual'
- cancel.textContent='Fit manually'
- cancel.style.cssText='color:#ba2321;background:#fff2f0;padding:8px 10px;white-space:nowrap;flex:none;font-weight:600;border-radius:7px'
- cancel.onclick=()=>controller.abort()
- const offer=setTimeout(()=>document.querySelector('#progress')?.append(cancel),5500)
- function report(){
-  const units=Math.floor(1000*loaded/total)
-  if(units===last)return
-  last=units
-  progress('Loading pose models · '+(100*loaded/total).toFixed(1)+'%')
-  // A slow connection can keep making progress beyond a fixed total deadline.
-  clearTimeout(stallTimer)
-  stallTimer=setTimeout(()=>controller.abort(),120000)
- }
- const tasks=[]
- function plan(files){
-  const bytes=new Uint8Array(files.reduce((sum,[,size])=>sum+size,0))
-  let pos=0
-  for(const [path,size,digest] of files){
-   const offset=pos
-   pos+=size
-   tasks.push(async()=>{
-    // The file name is content-addressed. Preserve received bytes if a
-    // connection drops, then request just the missing range from Pages.
-    let count=0
-    for(let attempt=0;attempt<4&&count<size;attempt++){
-     try{
-      const headers=count?{Range:'bytes='+count+'-'}:{}
-      const response=await fetch(path,{mode:'same-origin',signal:controller.signal,headers,cache:attempt?'no-store':'force-cache'})
-      if(!response.ok||!response.body)throw Error('Could not download the pose models.')
-      if(response.status===206){
-       if(response.headers.get('Content-Range')!=='bytes '+count+'-'+(size-1)+'/'+size)throw Error('Unexpected model range.')
-      }else if(count){
-       loaded-=count
-       count=0
-       report()
-      }
-      const reader=response.body.getReader()
-      while(true){
-       const {done,value}=await reader.read()
-       if(done)break
-       if(count+value.length>size)throw Error('Unexpected pose model size.')
-       bytes.set(value,offset+count)
-       count+=value.length
-       loaded+=value.length
-       report()
-      }
-      if(count!==size)throw Error('Incomplete pose model.')
-     }catch(err){
-      if(controller.signal.aborted||attempt===3)throw err
-      await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)))
-     }
-    }
-    if(globalThis.crypto?.subtle){
-     const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes.subarray(offset,offset+size)))
-     if(Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('')!==digest)throw Error('Unexpected pose model data.')
-    }
-   })
-  }
-  return bytes.buffer
- }
- report()
- let model,wasm,detector
- try{
-  detector=plan(manifest.detector)
-  wasm=plan(manifest.wasm)
-  model=plan(manifest.model)
-  await Promise.all(Array.from({length:5},async()=>{
-   while(tasks.length&&!controller.signal.aborted)await tasks.shift()()
-  }))
-  if(controller.signal.aborted)throw Error('Manual fit selected.')
- }finally{
-  clearTimeout(offer)
-  clearTimeout(stallTimer)
-  cancel.remove()
-  controller.abort()
- }
- progress('Starting the pose model')
+ const {model,wasm,detector}=await window.takeStudyPose(progress)
+ progress('Starting auto-fit')
  const url=URL.createObjectURL(new Blob([text('source')],{type:'text/javascript'}))
  let worker,timer
  try{
@@ -4537,6 +4649,10 @@ if(studyParent){
  window.addEventListener('message',event=>{
   if(event.origin!==location.origin||event.source!==studyParent)return
   const data=event.data
+  if(data?.type==='study:prepare'&&!studyImporting){
+   window.prepareStudyPose()
+   return
+  }
   if(data?.type==='study:guide'){tour.begin();return}
   if(tour.active())return
   if(data?.type==='study:import')importFile(data.file)
